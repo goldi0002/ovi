@@ -46,7 +46,8 @@ Two short tours with no sound, on a phone-sized and a desktop-sized screen, in l
 - **An admin dashboard**: every user and link, totals, suspending accounts, and a queue of links people reported.
 - **Abuse protection**: rate limits, a blocklist, an optional Google Safe Browsing check on new links, and a public **Report a link** page.
 - **An HTTP API** with an admin API key, documented below.
-- **Guide pages**: `/qr-code-generator` (a free QR code tool with the shortener on it) and `/self-host` (how to run your own copy) are public and listed in the sitemap, next to the `/privacy` and `/terms` pages.
+- **Campaign tags (UTM)**: add `utm_source`, `utm_medium` and the rest to a link as you shorten it, with a preview of the final address.
+- **Guide pages**: `/qr-code-generator` (a free QR code tool), `/utm-link-builder` (campaign tags), `/self-host` (how to run your own copy) and `/bitly-alternative` (what Ovi does and doesn't do, compared with a hosted service) are public and listed in the sitemap, next to the `/privacy` and `/terms` pages.
 - **Installable** as an app on phones and desktops, with light and dark mode.
 - **Small and stateless**: one container, all data in Postgres, migrations on start. Several instances can share one database.
 

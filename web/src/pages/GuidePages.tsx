@@ -21,8 +21,14 @@ export function MoreLinks({ className = "" }: { className?: string }) {
       <AppLink className={cls} href={PAGES.qrCodeGenerator}>
         QR code generator
       </AppLink>
+      <AppLink className={cls} href={PAGES.utmBuilder}>
+        UTM link builder
+      </AppLink>
       <AppLink className={cls} href={PAGES.selfHost}>
         Self-host Ovi
+      </AppLink>
+      <AppLink className={cls} href={PAGES.bitlyAlternative}>
+        Bitly alternative
       </AppLink>
       <a className={cls} href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
         Source code
@@ -202,6 +208,121 @@ export function SelfHostPage() {
         <p>
           Ovi is released under the AGPL-3.0. You can run, change and share it. If you run a changed version as a service for others, you must offer them its source
           code. Want to try it first? <AppLink className={linkClass} href={PAGES.home}>Shorten a link here</AppLink>.
+        </p>
+      </Section>
+    </Guide>
+  );
+}
+
+/* ---------- UTM link builder ---------- */
+
+/** A page that answers "UTM link builder", with the working tool (the create card's campaign tags) on it. */
+export function UtmBuilderPage({ api, signedIn, anonymousLinkDays, onLogIn, onUnauthorized }: QrProps) {
+  usePageTitle("UTM link builder");
+  const [created, setCreated] = useState<Link | null>(null);
+
+  return (
+    <Guide
+      title="Free UTM link builder"
+      intro="Tag a URL with its campaign source, medium and name, then shorten it and get a QR code, in one step and without an account. Your analytics can then tell which post, email or poster sent each visit."
+    >
+      <div className="mt-8 grid gap-4">
+        <section className={`${card} p-4 sm:p-5`} aria-label="Build a tagged link">
+          <ShortenCard
+            api={api}
+            signedIn={signedIn}
+            ready
+            anonymousLinkDays={anonymousLinkDays}
+            onLogIn={onLogIn}
+            onCreated={setCreated}
+            onBulkCreated={() => undefined}
+            onUnauthorized={onUnauthorized}
+          />
+        </section>
+        {created && <LinkResult link={created} signedIn={signedIn} onDismiss={() => setCreated(null)} />}
+        {created && !signedIn && <SignInNote anonymousLinkDays={anonymousLinkDays} onLogIn={onLogIn} />}
+      </div>
+
+      <Section title="How to use it">
+        <ol className="grid list-decimal gap-1.5 pl-5">
+          <li>Paste the page you want people to reach.</li>
+          <li>Press <strong>Campaign tags</strong>, and fill in the source (where the link is posted) and, if you like, the medium, campaign, term and content.</li>
+          <li>Check the <strong>Will shorten</strong> preview, then press <strong>Shorten URL</strong>. The short link opens your tagged address.</li>
+        </ol>
+      </Section>
+
+      <Section title="What the tags mean">
+        <ul className="grid list-disc gap-1.5 pl-5">
+          <li><strong>utm_source</strong>: who sent the visit, such as <code>newsletter</code> or <code>twitter</code>.</li>
+          <li><strong>utm_medium</strong>: the kind of channel, such as <code>email</code>, <code>social</code> or <code>print</code>.</li>
+          <li><strong>utm_campaign</strong>: the name of the campaign, such as <code>spring-sale</code>.</li>
+          <li><strong>utm_term</strong> and <strong>utm_content</strong>: optional, for a paid keyword or to tell two links in one message apart.</li>
+        </ul>
+        <p>Use lower case and the same spelling every time. <code>Email</code> and <code>email</code> show up as two different channels in most analytics tools.</p>
+      </Section>
+
+      <Section title="Why shorten a tagged link">
+        <p>
+          Tags make a URL long and ugly. A short link hides them in a post or a message, and its QR code is simpler to scan, which matters on print.
+          Existing parts of your address, such as other query values or a <code>#section</code>, are kept as they are.
+        </p>
+        <p>
+          Ovi also counts clicks on the short link itself, without storing IP addresses, so you can compare it with what your own analytics report. Want to keep the
+          link for good? <button type="button" className={linkClass} onClick={onLogIn}>Sign in</button>, because links made without an account expire after {anonymousLinkDays} days.
+        </p>
+      </Section>
+    </Guide>
+  );
+}
+
+/* ---------- Bitly alternative ---------- */
+
+/** An honest comparison page for people looking for an alternative to a hosted shortener. */
+export function BitlyAlternativePage() {
+  usePageTitle("A Bitly alternative");
+  return (
+    <Guide
+      title="A Bitly alternative that doesn't track your visitors"
+      intro="Ovi makes short links with QR codes and click stats, like the hosted services do. The differences: it is open source, you can run your own copy, and a click records no IP address."
+    >
+      <div className="mt-8 flex flex-wrap gap-2">
+        <AppLink className={button("primary", "md")} href={PAGES.home}>
+          Shorten a link, no account
+        </AppLink>
+        <AppLink className={button("default", "md")} href={PAGES.selfHost}>
+          Run your own copy
+        </AppLink>
+      </div>
+
+      <Section title="What Ovi does">
+        <ul className="grid list-disc gap-1.5 pl-5">
+          <li>Short links with random or custom codes, and expiry dates. Making one needs no account.</li>
+          <li>A QR code for every link, which you can restyle with your colours and a logo.</li>
+          <li>Click stats by day, referrer, device and browser. A click stores only the time, the referring site, a device type and a browser type.</li>
+          <li>Campaign (UTM) tags, bulk shortening from a list, and an export of your stats as CSV.</li>
+          <li>Free, with no advertising and no tracking pixels. The source is on GitHub under the AGPL-3.0.</li>
+        </ul>
+      </Section>
+
+      <Section title="Where it is different">
+        <ul className="grid list-disc gap-1.5 pl-5">
+          <li><strong>You can own it.</strong> Run it on your server with Docker Compose and your links, your domain and your data stay with you.</li>
+          <li><strong>Less data about clickers.</strong> There is no IP address, no full user agent and no cookie on a redirect.</li>
+          <li><strong>Simple.</strong> One container and one Postgres database. There are no plans and no upgrade prompts.</li>
+        </ul>
+      </Section>
+
+      <Section title="Where a hosted service may suit you better">
+        <p>Ovi is a young, small project, so be clear about what it does not have:</p>
+        <ul className="grid list-disc gap-1.5 pl-5">
+          <li>No teams, roles or shared workspaces: accounts are individual.</li>
+          <li>No custom domain per account on the hosted site. To use your own domain, run your own copy.</li>
+          <li>No click location (country or city) and no integrations with other tools.</li>
+          <li>Links made without an account expire (after 30 days by default). Sign in to keep them.</li>
+        </ul>
+        <p>
+          If you need those, a hosted commercial service is the right tool. If you want short links you control, with stats that respect the people who click, try Ovi
+          on <AppLink className={linkClass} href={PAGES.home}>the home page</AppLink> or read how to <AppLink className={linkClass} href={PAGES.selfHost}>self-host it</AppLink>.
         </p>
       </Section>
     </Guide>
