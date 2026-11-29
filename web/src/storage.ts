@@ -58,3 +58,14 @@ export function loadInstallDismissed(): boolean {
 export function saveInstallDismissed(): void {
   safe(() => localStorage.setItem(INSTALL_KEY, "1"), undefined);
 }
+
+const SIGN_IN_NOTE_KEY = "ovi.signInNoteDismissed";
+
+/** Whether the visitor closed the "what signing in adds" note on this device. */
+export function loadSignInNoteDismissed(): boolean {
+  return safe(() => localStorage.getItem(SIGN_IN_NOTE_KEY) === "1", false);
+}
+
+export function saveSignInNoteDismissed(): void {
+  safe(() => localStorage.setItem(SIGN_IN_NOTE_KEY, "1"), undefined);
+}

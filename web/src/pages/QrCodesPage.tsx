@@ -91,7 +91,7 @@ function QrGrid({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () => vo
       <EmptyState
         icon={<QrCode />}
         title="No QR codes yet"
-        description="Every link you shorten gets a QR code. Make one and it appears here."
+        description="Every link you create gets a QR code you can preview and download here. Create a link to get your first one."
         action={
           <AppLink href={`${PAGES.home}#shorten`} className={button("primary", "md")}>
             <Plus />

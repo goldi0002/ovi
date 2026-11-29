@@ -111,8 +111,8 @@ function Analytics({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () =>
     return (
       <EmptyState
         icon={<ChartColumn />}
-        title="No links to measure yet"
-        description="Create a short link and share it. Its clicks, referrers, devices and browsers show up here."
+        title="No stats yet"
+        description="Once you have a link, this page shows how many people click it, and when. Create a link to start counting."
         action={
           <AppLink href={`${PAGES.home}#shorten`} className={button("primary", "md")}>
             <Plus />

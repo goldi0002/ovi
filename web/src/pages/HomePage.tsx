@@ -7,6 +7,7 @@ import { CopyButton } from "../components/CopyButton";
 import { InstallBanner } from "../components/InstallBanner";
 import { FAQ_ITEMS } from "../components/Faq";
 import { LinkResult } from "../components/LinkResult";
+import { SignInNote } from "../components/SignInNote";
 import { ShortenCard } from "../components/ShortenCard";
 import { EmptyState, Skeleton, StatTile } from "../components/ui/primitives";
 import { displayUrl, formatDateTime, formatRelative } from "../format";
@@ -113,6 +114,7 @@ export function CreatePanel({
       </section>
       {!created && !bulk && <InstallBanner />}
       {created && <LinkResult link={created} signedIn={signedIn} onDismiss={() => setCreated(null)} />}
+      {created && !signedIn && <SignInNote anonymousLinkDays={anonymousLinkDays} onLogIn={onLogIn} />}
       {bulk && <BulkResult links={bulk} onDismiss={dismissBulk} />}
     </div>
   );
@@ -330,8 +332,8 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
       {summary && summary.total === 0 ? (
         <EmptyState
           icon={<Link2 />}
-          title="Your links will show up here"
-          description="Shorten your first link above. You'll see its clicks, where they came from and its QR code."
+          title="Your links will appear here"
+          description="Your newest links and their clicks will be listed here. Paste a URL above to create your first."
         />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

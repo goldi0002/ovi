@@ -110,7 +110,7 @@ describe("Dashboard", () => {
   it("invites a first link when there are none", async () => {
     fakeApi({ user: ada });
     await renderAt("/");
-    expect(await screen.findByText("Your links will show up here")).toBeInTheDocument();
+    expect(await screen.findByText("Your links will appear here")).toBeInTheDocument();
   });
 
   it("shows visitors the shortener, the features and the FAQ instead", async () => {
@@ -161,6 +161,18 @@ describe("Analytics page", () => {
     await renderAt("/links/analytics");
     expect(screen.getByRole("heading", { name: "Sign in to see your analytics" })).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => String(u).startsWith("/api/links"))).toBe(false);
+  });
+});
+
+describe("Sign-in note", () => {
+  it("isn't shown to someone who is already signed in", async () => {
+    localStorage.clear();
+    fakeApi({ user: ada });
+    const user = await renderAt("/");
+    await user.type(await screen.findByLabelText("Long URL"), "https://example.com/menu");
+    await user.click(screen.getByRole("button", { name: "Shorten URL" }));
+    expect(await screen.findByRole("region", { name: "New short link" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Sign in benefits" })).not.toBeInTheDocument();
   });
 });
 
