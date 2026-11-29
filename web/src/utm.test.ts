@@ -42,6 +42,17 @@ describe("withUtm", () => {
     );
   });
 
+  it("copes with a lone surrogate instead of throwing", () => {
+    expect(withUtm("https://example.com/", tags({ utm_term: "a\ud800b" }))).toBe("https://example.com/?utm_term=a%EF%BF%BDb");
+    expect(withUtm("https://example.com/", tags({ utm_term: "ok 😀" }))).toBe("https://example.com/?utm_term=ok%20%F0%9F%98%80");
+  });
+
+  it("replaces keys written in capitals or percent-encoded, and every duplicate", () => {
+    expect(withUtm("https://example.com/?UTM_Source=a&utm%5Fsource=b&utm_source=c&k=v", tags({ utm_source: "new" }))).toBe(
+      "https://example.com/?k=v&utm_source=new",
+    );
+  });
+
   it("trims the values and the URL", () => {
     expect(withUtm("  https://example.com/a  ", tags({ utm_source: "  news " }))).toBe("https://example.com/a?utm_source=news");
   });

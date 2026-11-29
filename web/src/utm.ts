@@ -17,6 +17,11 @@ export function hasUtm(values: UtmValues): boolean {
   return UTM_FIELDS.some(({ key }) => values[key].trim() !== "");
 }
 
+/** encodeURIComponent throws on a lone surrogate (a mangled paste); swap it for U+FFFD first. */
+function wellFormed(value: string): string {
+  return value.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "\ufffd");
+}
+
 function decodeKey(pair: string): string {
   const raw = pair.split("=", 1)[0].replace(/\+/g, " ");
   try {
@@ -51,6 +56,6 @@ export function withUtm(url: string, values: UtmValues): string {
 
   const replaced = new Set<string>(tags.map(([key]) => key));
   const kept = existing.filter((pair) => !replaced.has(decodeKey(pair).toLowerCase()));
-  const added = tags.map(([key, value]) => `${key}=${encodeURIComponent(value)}`);
+  const added = tags.map(([key, value]) => `${key}=${encodeURIComponent(wellFormed(value))}`);
   return `${path}?${[...kept, ...added].join("&")}${fragment}`;
 }

@@ -39,7 +39,7 @@ function anonymousMaxExpiry(days: number): string {
   return isoToLocalInput(new Date(Date.now() + days * 86_400_000).toISOString());
 }
 
-/** The longest destination the server accepts (LinkRules.MaxUrlLength). */
+/** The longest destination the server accepts. Keep in step with LinkRules.MaxUrlLength (the server also checks the normalised form). */
 const MAX_URL_LENGTH = 2048;
 
 export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, onCreated, onBulkCreated, onUnauthorized }: Props) {
@@ -75,8 +75,10 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    const destination = showUtm ? withUtm(url, utm) : url.trim();
-    if (destination.length > MAX_URL_LENGTH) {
+    const tagged = showUtm && hasUtm(utm);
+    const destination = tagged ? withUtm(url, utm) : url.trim();
+    // Only when tags were added; otherwise the server's own message is the one to show.
+    if (tagged && destination.length > MAX_URL_LENGTH) {
       setError(`That link is ${destination.length} characters with the campaign tags added. The limit is ${MAX_URL_LENGTH}.`);
       return;
     }
@@ -90,8 +92,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
       setUrl("");
       setCustomCode("");
       setExpiresAt("");
-      setUtm(EMPTY_UTM);
-      onCreated(link);
+      onCreated(link); // the campaign tags stay, since several links often share them
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         onUnauthorized();
@@ -223,7 +224,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
                 ))}
               </div>
               {hasUtm(utm) && url.trim() && (
-                <p className={`${hint} break-all`} aria-live="polite">
+                <p className={`${hint} break-all`}>
                   Will shorten: <span className="font-mono text-ink">{withUtm(url, utm)}</span>
                 </p>
               )}

@@ -26,8 +26,9 @@ describe("Campaign tags on the create card", () => {
     await u.click(screen.getByRole("button", { name: "Shorten URL" }));
     await screen.findByRole("region", { name: "New short link" });
     expect(store[0].url).toBe("https://example.com/shop?ref=1&utm_source=news%20letter&utm_campaign=spring#deals");
-    // The tags are cleared for the next link.
-    expect(screen.getByLabelText(/Source/)).toHaveValue("");
+    // The tags stay for the next link; the URL box clears.
+    expect(screen.getByLabelText(/Source/)).toHaveValue("news letter");
+    expect(screen.getByLabelText("Long URL")).toHaveValue("");
   });
 
   it("works without an account too", async () => {
@@ -60,6 +61,24 @@ describe("Campaign tags on the create card", () => {
     await u.click(screen.getByRole("button", { name: "Shorten URL" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/with the campaign tags added. The limit is 2048/);
     expect(store).toHaveLength(0);
+  });
+
+  it("doesn't blame campaign tags for a long URL when none are applied", async () => {
+    const { u } = await open(ada);
+    await u.click(screen.getByLabelText("Long URL"));
+    await u.paste(`https://example.com/${"a".repeat(2100)}`);
+    await u.click(screen.getByRole("button", { name: "Shorten URL" }));
+    await screen.findByRole("button", { name: "Shorten URL" });
+    expect(screen.queryByText(/campaign tags added/)).not.toBeInTheDocument();
+  });
+
+  it("survives a lone surrogate typed into a tag field", async () => {
+    const { u } = await open(ada);
+    await u.type(screen.getByLabelText("Long URL"), "https://example.com/");
+    await u.click(screen.getByRole("button", { name: "Campaign tags" }));
+    await u.click(screen.getByLabelText(/Source/));
+    await u.paste("a\ud800b");
+    expect(screen.getByText(/Will shorten:/)).toHaveTextContent("utm_source=a%EF%BF%BDb");
   });
 
   it("is keyboard friendly: the toggle reports its state and every field has a label", async () => {
