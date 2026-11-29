@@ -1,8 +1,9 @@
-import { ArrowRight, ChevronDown, CircleAlert, ClipboardPaste, Link as LinkIcon, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, ChevronDown, CircleAlert, ClipboardPaste, Link as LinkIcon, SlidersHorizontal, Tags } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, type Link, type OviApi } from "../api";
 import { isoToLocalInput, localInputToIso } from "../format";
 import { button, errorBox, field, focusRing, hint, input } from "../ui";
+import { EMPTY_UTM, hasUtm, UTM_FIELDS, withUtm, type UtmKey, type UtmValues } from "../utm";
 import { BulkShortenForm } from "./BulkShortenForm";
 import { SegmentedControl, Spinner } from "./ui/primitives";
 
@@ -38,6 +39,9 @@ function anonymousMaxExpiry(days: number): string {
   return isoToLocalInput(new Date(Date.now() + days * 86_400_000).toISOString());
 }
 
+/** The longest destination the server accepts (LinkRules.MaxUrlLength). */
+const MAX_URL_LENGTH = 2048;
+
 export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, onCreated, onBulkCreated, onUnauthorized }: Props) {
   const [mode, setMode] = useState<Mode>("one");
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -45,6 +49,8 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   const [url, setUrl] = useState(() => sharedUrl(window.location.search));
   const [canPaste] = useState(() => typeof navigator.clipboard?.readText === "function");
   const [showOptions, setShowOptions] = useState(false);
+  const [showUtm, setShowUtm] = useState(false);
+  const [utm, setUtm] = useState<UtmValues>(EMPTY_UTM);
   const [customCode, setCustomCode] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -69,16 +75,22 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    const destination = showUtm ? withUtm(url, utm) : url.trim();
+    if (destination.length > MAX_URL_LENGTH) {
+      setError(`That link is ${destination.length} characters with the campaign tags added. The limit is ${MAX_URL_LENGTH}.`);
+      return;
+    }
     setSaving(true);
     try {
       const link = await api.create({
-        url: url.trim(),
+        url: destination,
         customCode: (showOptions && signedIn && customCode.trim()) || undefined,
         expiresAt: showOptions ? localInputToIso(expiresAt) : undefined,
       });
       setUrl("");
       setCustomCode("");
       setExpiresAt("");
+      setUtm(EMPTY_UTM);
       onCreated(link);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -104,17 +116,30 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
           className="max-sm:flex max-sm:w-full max-sm:[&>button]:flex-1"
         />
         {mode === "one" && (
-          <button
-            type="button"
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink ${focusRing}`}
-            aria-expanded={showOptions}
-            aria-controls="shorten-options"
-            onClick={() => setShowOptions((v) => !v)}
-          >
-            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-            Custom code and expiry
-            <ChevronDown className={`size-3.5 transition-transform duration-200 ${showOptions ? "rotate-180" : ""}`} aria-hidden="true" />
-          </button>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <button
+              type="button"
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink ${focusRing}`}
+              aria-expanded={showUtm}
+              aria-controls="shorten-utm"
+              onClick={() => setShowUtm((v) => !v)}
+            >
+              <Tags className="size-3.5" aria-hidden="true" />
+              Campaign tags
+              <ChevronDown className={`size-3.5 transition-transform duration-200 ${showUtm ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink ${focusRing}`}
+              aria-expanded={showOptions}
+              aria-controls="shorten-options"
+              onClick={() => setShowOptions((v) => !v)}
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+              Custom code and expiry
+              <ChevronDown className={`size-3.5 transition-transform duration-200 ${showOptions ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+          </div>
         )}
       </div>
 
@@ -173,6 +198,37 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
               )}
             </button>
           </div>
+
+          {showUtm && (
+            <fieldset id="shorten-utm" className="grid animate-pop-in gap-3 rounded-xl bg-subtle/70 p-3.5">
+              <legend className="sr-only">Campaign tags</legend>
+              <p className={hint}>Adds UTM parameters to the destination, so your analytics can tell where visitors came from. Empty fields are skipped.</p>
+              <div className="grid grid-cols-3 gap-3 max-md:grid-cols-2 max-sm:grid-cols-1">
+                {UTM_FIELDS.map(({ key, label, placeholder }) => (
+                  <label key={key} className={field}>
+                    <span>
+                      {label} <span className="font-normal text-muted">({key})</span>
+                    </span>
+                    <input
+                      type="text"
+                      value={utm[key as UtmKey]}
+                      onChange={(e) => setUtm((prev) => ({ ...prev, [key]: e.target.value }))}
+                      placeholder={placeholder}
+                      maxLength={200}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className={`${input} font-normal`}
+                    />
+                  </label>
+                ))}
+              </div>
+              {hasUtm(utm) && url.trim() && (
+                <p className={`${hint} break-all`} aria-live="polite">
+                  Will shorten: <span className="font-mono text-ink">{withUtm(url, utm)}</span>
+                </p>
+              )}
+            </fieldset>
+          )}
 
           {showOptions && (
             <div id="shorten-options" className="grid animate-pop-in grid-cols-2 gap-3 rounded-xl bg-subtle/70 p-3.5 max-sm:grid-cols-1">
