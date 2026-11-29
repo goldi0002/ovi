@@ -27,6 +27,21 @@ describe("QR code generator page", () => {
     expect(within(result).getByRole("img", { name: /QR code for/ })).toBeInTheDocument();
   });
 
+  it("tells a visitor what signing in adds after their first link, and not once dismissed", async () => {
+    localStorage.clear();
+    const user = await open(PAGES.qrCodeGenerator);
+    expect(screen.queryByRole("region", { name: "Sign in benefits" })).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Long URL"), "https://example.com/menu");
+    await user.click(screen.getByRole("button", { name: "Shorten URL" }));
+    const note = await screen.findByRole("region", { name: "Sign in benefits" });
+    expect(within(note).getByRole("heading", { name: "Get more from your links" })).toBeInTheDocument();
+
+    await user.click(within(note).getByRole("button", { name: "Not now" }));
+    expect(screen.queryByRole("region", { name: "Sign in benefits" })).not.toBeInTheDocument();
+    localStorage.clear();
+  });
+
   it("lets a visitor open the sign-in dialog from the advice about printing", async () => {
     const user = await open(PAGES.qrCodeGenerator);
     await user.click(screen.getByRole("button", { name: "sign in" }));

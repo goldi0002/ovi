@@ -371,7 +371,7 @@ export function LinksTable({ api, onUnauthorized }: Props) {
               plain
               icon={<Link2 />}
               title="No links yet"
-              description="Shorten your first link from the dashboard. It will show up here with its clicks."
+              description="Links you create appear here, with their short URL, clicks and expiry. Paste your first long URL on the home page to start."
               action={
                 <AppLink href={`${PAGES.home}#shorten`} className={button("primary", "md")}>
                   <Plus />

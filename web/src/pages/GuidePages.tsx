@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import type { Link, OviApi } from "../api";
 import { LinkResult } from "../components/LinkResult";
+import { SignInNote } from "../components/SignInNote";
 import { ShortenCard } from "../components/ShortenCard";
 import { AppLink, PAGES } from "../router";
 import { button, card, container, focusRing } from "../ui";
@@ -95,6 +96,7 @@ export function QrCodeGeneratorPage({ api, signedIn, anonymousLinkDays, onLogIn,
           />
         </section>
         {created && <LinkResult link={created} signedIn={signedIn} onDismiss={() => setCreated(null)} />}
+        {created && !signedIn && <SignInNote anonymousLinkDays={anonymousLinkDays} onLogIn={onLogIn} />}
       </div>
 
       <Section title="How it works">
