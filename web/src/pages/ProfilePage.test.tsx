@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../App";
 import { fakeApi, link } from "../test/fakeApi";
@@ -73,5 +73,82 @@ describe("Profile page", () => {
     await user.click(screen.getAllByRole("button", { name: "Settings" })[0]!);
     await user.click(await screen.findByRole("link", { name: "View profile" }));
     expect(window.location.pathname).toBe("/profile");
+  });
+
+  describe("API keys", () => {
+    const key = (over = {}) => ({ id: 1, name: "CLI", prefix: "ovi_ab12", createdAt: "2026-11-01T10:00:00Z", lastUsedAt: null, ...over });
+
+    it("lists keys by name and prefix, never the whole key", async () => {
+      fakeApi({ user: ada, apiKeys: [key(), key({ id: 2, name: "CI", lastUsedAt: new Date(Date.now() - 3600e3 * 5).toISOString() })] });
+      await openProfile();
+      const list = within(await screen.findByRole("list", { name: "Your API keys" }));
+      expect(list.getAllByRole("listitem")).toHaveLength(2);
+      expect(list.getByText("CLI")).toBeInTheDocument();
+      expect(list.getAllByText("ovi_ab12…")).toHaveLength(2);
+      expect(list.getByText(/Never used/)).toBeInTheDocument();
+      expect(list.getByText(/Last used/)).toBeInTheDocument();
+    });
+
+    it("says so when there are no keys", async () => {
+      fakeApi({ user: ada });
+      await openProfile();
+      expect(await screen.findByText(/No keys yet/)).toBeInTheDocument();
+    });
+
+    it("creates a key, shows it once with a copy button, and then only the prefix", async () => {
+      const { keys } = fakeApi({ user: ada });
+      await openProfile();
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "Create key" }));
+      await user.type(screen.getByLabelText("Name"), "  Laptop ");
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Create key" }));
+
+      const shown = await screen.findByRole("dialog", { name: "Copy your new key" });
+      const fullKey = (within(shown).getByLabelText("Your new API key") as HTMLInputElement).value;
+      expect(fullKey).toMatch(/^ovi_/);
+      expect(within(shown).getByText(/only time the key is shown/)).toBeInTheDocument();
+      expect(within(shown).getByRole("button", { name: "Copy API key" })).toBeInTheDocument();
+      expect(keys).toHaveLength(1);
+      expect(keys[0]!.name).toBe("Laptop");
+
+      await user.click(within(shown).getByRole("button", { name: "Done" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      const list = within(screen.getByRole("list", { name: "Your API keys" }));
+      expect(list.getByText("Laptop")).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(fullKey);
+    });
+
+    it("needs a name", async () => {
+      const { keys } = fakeApi({ user: ada });
+      await openProfile();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Create key" }));
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Create key" }));
+      expect(screen.getByRole("alert")).toHaveTextContent("Give the key a name");
+      expect(keys).toHaveLength(0);
+    });
+
+    it("asks before revoking, and revokes only on confirmation", async () => {
+      const { keys } = fakeApi({ user: ada, apiKeys: [key()] });
+      await openProfile();
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "Revoke CLI" }));
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+      expect(keys).toHaveLength(1);
+
+      await user.click(screen.getByRole("button", { name: "Revoke CLI" }));
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Revoke key" }));
+      await waitFor(() => expect(keys).toHaveLength(0));
+      expect(await screen.findByText(/No keys yet/)).toBeInTheDocument();
+    });
+
+    it("stops offering new keys at five", async () => {
+      fakeApi({ user: ada, apiKeys: [1, 2, 3, 4, 5].map((id) => key({ id, name: `k${id}` })) });
+      await openProfile();
+      expect(await screen.findByRole("button", { name: "Create key" })).toBeDisabled();
+      expect(screen.getByText(/the most an account can have/)).toBeInTheDocument();
+    });
   });
 });

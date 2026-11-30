@@ -94,6 +94,7 @@ app.MapGet("/health", async (AppDbContext db) =>
 // Liveness only: answers without touching the database, so keep-alive pings don't wake Neon.
 app.MapGet("/health/live", () => Results.Ok(new { status = "ok" })).WithTags("Health");
 app.MapAuthEndpoints();
+app.MapApiKeyEndpoints();
 app.MapLinkEndpoints();
 app.MapReportEndpoints();
 app.MapAdminEndpoints();

@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { isExpired, type AdminReport, type AdminUser, type Link, type LinkStats, type Profile, type Provider, type Session } from "../api";
+import { isExpired, type AdminReport, type AdminUser, type ApiKeyInfo, type Link, type LinkStats, type Profile, type Provider, type Session } from "../api";
 
 export function link(overrides: Partial<Link> = {}): Link {
   const code = overrides.code ?? "abc1234";
@@ -61,6 +61,8 @@ interface FakeOptions {
   bulkRateLimited?: boolean;
   /** Open reports the admin sees (grouped by link). */
   reports?: AdminReport[];
+  /** The signed-in user's personal API keys. */
+  apiKeys?: ApiKeyInfo[];
 }
 
 export function adminUser(overrides: Partial<AdminUser> = {}): AdminUser {
@@ -88,7 +90,10 @@ export function fakeApi({
   users = [],
   bulkRateLimited = false,
   reports = [],
+  apiKeys = [],
 }: FakeOptions = {}) {
+  const keys = [...apiKeys];
+  let nextKeyId = 100;
   const store = [...links];
   const accounts = [...users];
   const state = { user, bulkRateLimited };
@@ -106,6 +111,23 @@ export function fakeApi({
     const method = init.method ?? "GET";
     if (url.pathname === "/api/session")
       return json(200, { user: state.user, admin, providers, anonymousLinkDays: 30 } satisfies Session);
+    if (url.pathname === "/api/keys" && method === "GET") return state.user ? json(200, keys) : json(401, { title: "Sign in to manage API keys." });
+    if (url.pathname === "/api/keys" && method === "POST") {
+      if (!state.user) return json(401, { title: "Sign in to manage API keys." });
+      const { name } = JSON.parse(String(init.body)) as { name: string };
+      if (keys.length >= 5) return json(409, { title: "You can have up to 5 API keys. Revoke one first." });
+      if (!name.trim()) return json(400, { errors: { name: ["Give the key a name of 1 to 64 characters."] } });
+      const info: ApiKeyInfo = { id: nextKeyId++, name: name.trim(), prefix: "ovi_Ab12", createdAt: "2026-11-30T12:00:00Z", lastUsedAt: null };
+      keys.unshift(info);
+      return json(201, { info, key: `ovi_Ab12${"x".repeat(28)}` });
+    }
+    const keyMatch = /^\/api\/keys\/(\d+)$/.exec(url.pathname);
+    if (keyMatch && method === "DELETE") {
+      const at = keys.findIndex((k) => k.id === Number(keyMatch[1]));
+      if (at < 0) return json(404, { title: "Not Found" });
+      keys.splice(at, 1);
+      return json(204, undefined);
+    }
     if (url.pathname === "/api/profile") {
       if (!state.user) return json(signedIn ? 404 : 401, { title: signedIn ? "The API key has no profile." : "Sign in to see your profile." });
       const mine = store;
@@ -280,5 +302,5 @@ export function fakeApi({
     return json(404, { title: "Not Found" });
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { fetchMock, store, state, accounts, submitted, openReports };
+  return { fetchMock, store, state, accounts, submitted, openReports, keys };
 }

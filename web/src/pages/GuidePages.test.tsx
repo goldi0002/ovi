@@ -89,6 +89,7 @@ describe("Links between the pages", () => {
     expect(more.getByRole("link", { name: "Self-host Ovi" })).toHaveAttribute("href", PAGES.selfHost);
     expect(more.getByRole("link", { name: "UTM link builder" })).toHaveAttribute("href", PAGES.utmBuilder);
     expect(more.getByRole("link", { name: "Bitly alternative" })).toHaveAttribute("href", PAGES.bitlyAlternative);
+    expect(more.getByRole("link", { name: "API" })).toHaveAttribute("href", PAGES.apiDocs);
     expect(more.getByRole("link", { name: "Source code" })).toHaveAttribute("href", SOURCE_URL);
   });
 
@@ -98,5 +99,31 @@ describe("Links between the pages", () => {
     expect(sw).toContain('"/self-host"');
     expect(sw).toContain('"/utm-link-builder"');
     expect(sw).toContain('"/bitly-alternative"');
+    expect(sw).toContain('"/url-shortener-api"');
+  });
+});
+
+describe("API docs page", () => {
+  it("explains keys and shows curl examples for the address it is served from", async () => {
+    await open(PAGES.apiDocs);
+    expect(screen.getByRole("heading", { level: 1, name: "A free URL shortener API" })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe("URL shortener API · Ovi"));
+    for (const heading of ["Get a key", "Shorten a link", "List, read and measure", "Change or delete a link", "Errors and limits"])
+      expect(screen.getByRole("heading", { level: 2, name: heading })).toBeInTheDocument();
+    expect(screen.getByText(/curl -X POST .*\/api\/links/)).toHaveTextContent(window.location.origin);
+    expect(screen.getAllByText(/X-Api-Key: \$OVI_KEY/).length).toBeGreaterThan(0);
+  });
+
+  it("asks a visitor to sign in to make a key, and sends a signed-in user to their profile", async () => {
+    const user = await open(PAGES.apiDocs);
+    await user.click(screen.getByRole("button", { name: "Sign in to make an API key" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("links a signed-in user to the profile page", async () => {
+    fakeApi({ user: { name: "Ada Lovelace", email: "ada@example.com", provider: "google", isAdmin: false } });
+    window.history.replaceState(null, "", PAGES.apiDocs);
+    render(<App />);
+    expect(await screen.findByRole("link", { name: "Make an API key" })).toHaveAttribute("href", PAGES.profile);
   });
 });

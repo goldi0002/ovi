@@ -45,7 +45,8 @@ Two short tours with no sound, on a phone-sized and a desktop-sized screen, in l
 - **A QR code for every link**, as a crisp PNG, and a style editor in your browser: your colours, a size and a centre logo, downloaded as SVG or PNG.
 - **An admin dashboard**: every user and link, totals, suspending accounts, and a queue of links people reported.
 - **Abuse protection**: rate limits, a blocklist, an optional Google Safe Browsing check on new links, and a public **Report a link** page.
-- **An HTTP API** with an admin API key, documented below.
+- **An HTTP API** with personal API keys (up to five per account, made on the profile page) and an admin API key, documented below. A public page, `/url-shortener-api`, has curl examples.
+- **A profile page**: your account, link totals and API keys.
 - **Campaign tags (UTM)**: add `utm_source`, `utm_medium` and the rest to a link as you shorten it, with a preview of the final address.
 - **Guide pages**: `/qr-code-generator` (a free QR code tool), `/utm-link-builder` (campaign tags), `/self-host` (how to run your own copy) and `/bitly-alternative` (what Ovi does and doesn't do, compared with a hosted service) are public and listed in the sitemap, next to the `/privacy` and `/terms` pages.
 - **Installable** as an app on phones and desktops, with light and dark mode.
@@ -166,6 +167,17 @@ How it works:
 - Requests that change data with the cookie must carry `X-Ovi-Request: 1`, which other sites can't add, so they can't act as a signed-in user (CSRF).
 - A cancelled or failed sign-in returns to `/?login=failed`, and the UI shows a message.
 
+### Personal API keys
+
+Signed-in users can make up to five keys on their profile page, to script their own links or to power a CLI, an extension or a bot.
+
+- A key looks like `ovi_` and 32 characters (192 random bits). It is shown once, when it is made. Ovi stores only its SHA-256 hash, so a lost key can't be recovered: make a new one.
+- Send it as `X-Api-Key`. It acts as its owner for their own links, and nothing else: no admin routes, no other people's links, no key management.
+- Revoking a key, or suspending the account, stops it on the very next request. Every key request looks the key up, so nothing is cached.
+- Wrong keys count against `RateLimits:ApiKeyFailuresPerMinute` per client, like the admin key. The create and read limits are the same as for a browser session, except that reads for a key are counted per client address.
+- "Last used" is written at most once an hour per key, so it can be up to an hour out of date.
+- Signing out ends browser sessions but not keys: revoke a key on the profile page to stop it. A client that sends many wrong keys is blocked for a minute, which also blocks valid keys from the same address for that minute.
+
 ## Admins
 
 There are two ways to be an admin:
@@ -282,8 +294,9 @@ The app keeps no local state, so you can run several instances against the same 
 
 ## Endpoints
 
-Each `/api` request acts as one of three callers:
-- **Admin:** sends the `X-Api-Key` header. A wrong key is always a 401, with no fallback to the cookie. The admin sees every link.
+Each `/api` request acts as one of four callers:
+- **Admin:** sends the server's `X-Api-Key` (`Auth__ApiKey`). A wrong key is always a 401, with no fallback to the cookie. The admin sees every link.
+- **User with a personal key:** sends their own key, which looks like `ovi_…`, in `X-Api-Key`. It acts as that user, for their own links only, with no `X-Ovi-Request` header needed. It is never an admin, even when its owner is, and it can't make or revoke keys. See [Personal API keys](#personal-api-keys).
 - **User:** has the session cookie from signing in, and sees only their own links.
 - **Anonymous:** neither. Can only create links one at a time, with no custom code, and they expire within 30 days.
 
@@ -292,6 +305,10 @@ Redirects and QR codes are public.
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `POST` | `/api/links` | anyone | Create a link. Body: `{ "url": "https://...", "customCode": "optional", "expiresAt": "optional, e.g. 2030-01-01T00:00:00Z" }` |
+| `GET` | `/api/keys` | session | List your personal API keys (name, first characters, created, last used), newest first. Never returns a key. A key can't call it: 403 |
+| `POST` | `/api/keys` | session | Make a key. Body: `{ "name": "CLI on my laptop" }` (1 to 64 characters). Returns 201 `{ "info": {...}, "key": "ovi_..." }`: the key is shown this once. 400 for a bad name, 409 at five keys |
+| `DELETE` | `/api/keys/{id}` | session | Revoke one of your keys. It stops working on its next request. 404 if it isn't yours |
+| `GET` | `/api/profile` | session, key | Your name, email, provider, link totals and dates. 404 for the server's admin API key, which has no account |
 | `POST` | `/api/reports` | anyone | Report a link as abusive. Body: `{ "link": "abc123" or "https://getovi.link/abc123", "reason": "phishing" \| "malware" \| "spam" \| "other", "details": "optional, up to 500 characters" }`. Needs the `X-Ovi-Request` header. Returns 202 with no body. 400 for a link that isn't an Ovi short link or code, a missing or unknown reason, or details that are too long or contain characters that can't be saved; 403 without the header; 404 if the link doesn't exist (a deleted link counts as missing); 429 over the rate limit. See [Report a link](#report-a-link) |
 | `POST` | `/api/links/bulk` | user, key | Shorten 1 to 25 URLs in one request, all or nothing. Body: `{ "urls": ["https://...", "https://..."], "expiresAt": "optional, set on every link" }`, or `{ "items": [{ "url": "...", "customCode": "optional", "expiresAt": "optional" }] }` for a code and expiry per link. Without `customCode` codes are random; without `expiresAt` the links never expire. Returns 201 `{ "items": [link, ...] }` in input order, each in the same shape as `POST /api/links`. Any bad URL or expiry gives 400 and creates nothing. Counts as N links against the create rate limit (a 400 or 429 costs nothing, except a 400 from the Safe Browsing check). 503 "Couldn't make short codes; try again." means nothing was created and a retry is safe. See [Bulk create](#bulk-create) |
 | `GET` | `/api/links?page=1&pageSize=50&q=&status=all&sort=newest` | user, key | List links, newest first by default. Returns `{ items, page, pageSize, total }`; `pageSize` max 100, `page` max 100000. Optional `q` searches code and URL (case-insensitive, max 100 characters); `status` is `all` (default), `active` or `expired`; `sort` is `newest` (default), `clicks` (most clicked first) or `expiring` (soonest to expire first, then links that never expire, then expired ones); anything else is a 400 |

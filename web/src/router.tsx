@@ -16,6 +16,7 @@ export const PAGES = {
   selfHost: "/self-host",
   utmBuilder: "/utm-link-builder",
   bitlyAlternative: "/bitly-alternative",
+  apiDocs: "/url-shortener-api",
 } as const;
 
 const NAVIGATE = "ovi:navigate";

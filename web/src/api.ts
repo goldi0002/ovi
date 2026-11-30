@@ -61,6 +61,25 @@ export interface Profile {
   totalClicks: number;
 }
 
+/** A personal API key as listed: never the key itself, only enough to tell keys apart. */
+export interface ApiKeyInfo {
+  id: number;
+  name: string;
+  /** The first characters of the key, e.g. "ovi_ab12". */
+  prefix: string;
+  createdAt: string;
+  /** Rounded to the hour; null if it never worked. */
+  lastUsedAt: string | null;
+}
+
+/** A new key: `key` is the whole secret, returned this once. */
+export interface CreatedApiKey {
+  info: ApiKeyInfo;
+  key: string;
+}
+
+export const MAX_API_KEYS = 5;
+
 export interface DailyCount {
   date: string;
   count: number;
@@ -243,6 +262,18 @@ export class OviApi {
 
   profile(): Promise<Profile> {
     return this.request("/api/profile");
+  }
+
+  apiKeys(): Promise<ApiKeyInfo[]> {
+    return this.request("/api/keys");
+  }
+
+  createApiKey(name: string): Promise<CreatedApiKey> {
+    return this.request("/api/keys", { method: "POST", body: JSON.stringify({ name }) });
+  }
+
+  revokeApiKey(id: number): Promise<void> {
+    return this.request(`/api/keys/${id}`, { method: "DELETE" });
   }
 
   logout(): Promise<void> {
