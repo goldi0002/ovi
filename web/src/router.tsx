@@ -13,6 +13,8 @@ export const PAGES = {
   terms: "/terms",
   qrCodeGenerator: "/qr-code-generator",
   selfHost: "/self-host",
+  utmBuilder: "/utm-link-builder",
+  bitlyAlternative: "/bitly-alternative",
 } as const;
 
 const NAVIGATE = "ovi:navigate";

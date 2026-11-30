@@ -59,12 +59,36 @@ describe("Self-hosting page", () => {
   });
 });
 
+describe("UTM link builder page", () => {
+  it("tags a URL and shortens it without an account", async () => {
+    const user = await open(PAGES.utmBuilder);
+    expect(screen.getByRole("heading", { level: 1, name: "Free UTM link builder" })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe("UTM link builder · Ovi"));
+    await user.type(screen.getByPlaceholderText("Paste a long link"), "https://example.com/page");
+    await user.click(screen.getByRole("button", { name: /Campaign tags/ }));
+    await user.type(screen.getByLabelText(/^Source/), "newsletter");
+    expect(screen.getByText(/utm_source=newsletter/)).toBeInTheDocument();
+  });
+});
+
+describe("Bitly alternative page", () => {
+  it("says what Ovi lacks as well as what it does", async () => {
+    await open(PAGES.bitlyAlternative);
+    expect(screen.getByRole("heading", { level: 1, name: /A Bitly alternative/ })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe("A Bitly alternative · Ovi"));
+    expect(screen.getByRole("heading", { level: 2, name: "Where a hosted service may suit you better" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Run your own copy" })).toHaveAttribute("href", PAGES.selfHost);
+  });
+});
+
 describe("Links between the pages", () => {
   it("reaches both guides and the source from the home page", async () => {
     await open(PAGES.home);
     const more = within(await screen.findByRole("navigation", { name: "More" }));
     expect(more.getByRole("link", { name: "QR code generator" })).toHaveAttribute("href", PAGES.qrCodeGenerator);
     expect(more.getByRole("link", { name: "Self-host Ovi" })).toHaveAttribute("href", PAGES.selfHost);
+    expect(more.getByRole("link", { name: "UTM link builder" })).toHaveAttribute("href", PAGES.utmBuilder);
+    expect(more.getByRole("link", { name: "Bitly alternative" })).toHaveAttribute("href", PAGES.bitlyAlternative);
     expect(more.getByRole("link", { name: "Source code" })).toHaveAttribute("href", SOURCE_URL);
   });
 
@@ -72,5 +96,7 @@ describe("Links between the pages", () => {
     const sw = (await import("../../public/sw.js?raw")).default;
     expect(sw).toContain('"/qr-code-generator"');
     expect(sw).toContain('"/self-host"');
+    expect(sw).toContain('"/utm-link-builder"');
+    expect(sw).toContain('"/bitly-alternative"');
   });
 });

@@ -26,6 +26,12 @@ public static class WebUiSetup
         ["/self-host"] = new(
             "Self-host a URL shortener with Docker · Ovi",
             "Run your own URL shortener with QR codes and click stats that don't track people. One container and a Postgres database, with Docker Compose, in about two minutes."),
+        ["/utm-link-builder"] = new(
+            "Free UTM link builder with a short link and QR code · Ovi",
+            "Add utm_source, utm_medium and utm_campaign to any URL, then shorten it and get a QR code. Free, no sign-up, and the click stats don't track people."),
+        ["/bitly-alternative"] = new(
+            "A Bitly alternative that doesn't track your visitors · Ovi",
+            "Ovi is a free, open-source URL shortener with QR codes and click stats that store no IP addresses. Use it hosted, or run your own copy with Docker."),
     };
 
     /// <summary>What a search engine or a shared link should read about a page: its title and description.</summary>
@@ -152,6 +158,12 @@ public static class WebUiSetup
                   </url>
                   <url>
                     <loc>{Origin(ctx)}/self-host</loc>
+                  </url>
+                  <url>
+                    <loc>{Origin(ctx)}/utm-link-builder</loc>
+                  </url>
+                  <url>
+                    <loc>{Origin(ctx)}/bitly-alternative</loc>
                   </url>
                   <url>
                     <loc>{Origin(ctx)}/privacy</loc>

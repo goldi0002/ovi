@@ -96,6 +96,8 @@ public sealed class WebUiTests
     [TestMethod]
     [DataRow("/qr-code-generator")]
     [DataRow("/self-host")]
+    [DataRow("/utm-link-builder")]
+    [DataRow("/bitly-alternative")]
     public async Task Guide_pages_are_indexable_and_describe_themselves(string path)
     {
         // The real page, as Vite writes it, so a change to its head that breaks the swap is caught here.
@@ -277,6 +279,8 @@ public sealed class WebUiTests
         Assert.Contains($"<loc>{origin}/terms</loc>", body);
         Assert.Contains($"<loc>{origin}/qr-code-generator</loc>", body);
         Assert.Contains($"<loc>{origin}/self-host</loc>", body);
+        Assert.Contains($"<loc>{origin}/utm-link-builder</loc>", body);
+        Assert.Contains($"<loc>{origin}/bitly-alternative</loc>", body);
     }
 
     [TestMethod]

@@ -9,7 +9,7 @@ import { Spinner } from "./components/ui/primitives";
 import { ToastProvider } from "./components/ui/Toast";
 import { AdminPage } from "./pages/AdminPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
-import { QrCodeGeneratorPage, SelfHostPage } from "./pages/GuidePages";
+import { BitlyAlternativePage, QrCodeGeneratorPage, SelfHostPage, UtmBuilderPage } from "./pages/GuidePages";
 import { HomePage } from "./pages/HomePage";
 import { LinksPage } from "./pages/LinksPage";
 import { QrCodesPage } from "./pages/QrCodesPage";
@@ -141,6 +141,10 @@ function OviApp() {
     page = <QrCodeGeneratorPage api={api} signedIn={signedIn} anonymousLinkDays={current?.anonymousLinkDays ?? 30} onLogIn={openLogin} onUnauthorized={onUnauthorized} />;
   } else if (path === PAGES.selfHost) {
     page = <SelfHostPage />;
+  } else if (path === PAGES.utmBuilder) {
+    page = <UtmBuilderPage api={api} signedIn={signedIn} anonymousLinkDays={current?.anonymousLinkDays ?? 30} onLogIn={openLogin} onUnauthorized={onUnauthorized} />;
+  } else if (path === PAGES.bitlyAlternative) {
+    page = <BitlyAlternativePage />;
   } else if (path === PAGES.report) {
     page = <ReportPage api={api} />;
   } else if (path === PAGES.links) {
