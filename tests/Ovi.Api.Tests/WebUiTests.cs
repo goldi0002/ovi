@@ -67,6 +67,7 @@ public sealed class WebUiTests
     [TestMethod]
     [DataRow("/links/analytics")]
     [DataRow("/links/qr-codes")]
+    [DataRow("/profile")]
     public async Task Pages_under_links_serve_the_ui_without_being_indexed(string path)
     {
         using var factory = new OviApiFactory(webRoot: FakeBuiltUi());

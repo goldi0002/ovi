@@ -9,6 +9,7 @@ export const PAGES = {
   qrCodes: "/links/qr-codes",
   admin: "/admin",
   report: "/report",
+  profile: "/profile",
   privacy: "/privacy",
   terms: "/terms",
   qrCodeGenerator: "/qr-code-generator",

@@ -40,7 +40,7 @@ public static class WebUiSetup
     /// <summary>Pages that search engines may index, besides the home page: the guides, the privacy policy and the terms.</summary>
     public static readonly string[] PublicPages = [.. GuidePages.Keys, "/privacy", "/terms"];
 
-    public static readonly string[] Pages = ["/", "/links", "/links/analytics", "/links/qr-codes", "/admin", "/report", "/privacy", "/terms", .. GuidePages.Keys];
+    public static readonly string[] Pages = ["/", "/links", "/links/analytics", "/links/qr-codes", "/admin", "/report", "/profile", "/privacy", "/terms", .. GuidePages.Keys];
 
     public static void UseOviWebUi(this WebApplication app)
     {

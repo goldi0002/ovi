@@ -47,6 +47,20 @@ export interface Session {
   anonymousLinkDays: number;
 }
 
+/** The profile page: the account and totals for its links. */
+export interface Profile {
+  name: string;
+  email: string | null;
+  provider: Provider;
+  isAdmin: boolean;
+  createdAt: string;
+  lastLoginAt: string;
+  /** Links not deleted, how many of them haven't expired, and the clicks on them. */
+  links: number;
+  activeLinks: number;
+  totalClicks: number;
+}
+
 export interface DailyCount {
   date: string;
   count: number;
@@ -225,6 +239,10 @@ export class OviApi {
 
   session(): Promise<Session> {
     return this.request("/api/session");
+  }
+
+  profile(): Promise<Profile> {
+    return this.request("/api/profile");
   }
 
   logout(): Promise<void> {
