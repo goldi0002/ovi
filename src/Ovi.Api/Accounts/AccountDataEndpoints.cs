@@ -13,10 +13,19 @@ namespace Ovi.Api.Accounts;
 /// <param name="Confirm">Must be <see cref="AccountDataEndpoints.ConfirmWord"/>, so a stray request can't delete an account.</param>
 public record DeleteAccountRequest(string? Confirm);
 
+/// <summary>Accounts with an export in progress (one app-wide instance).</summary>
+public sealed class ExportGuard
+{
+    private readonly HashSet<int> _ids = [];
+    public bool TryAdd(int id) { lock (_ids) return _ids.Add(id); }
+    public void Remove(int id) { lock (_ids) _ids.Remove(id); }
+}
+
 /// <summary>What Ovi holds about you: download it all, or delete the account.</summary>
 public static class AccountDataEndpoints
 {
     public const string ConfirmWord = "delete";
+
 
     public static void MapAccountDataEndpoints(this IEndpointRouteBuilder app)
     {
@@ -25,13 +34,20 @@ public static class AccountDataEndpoints
         // Everything tied to the account as one JSON file: the account, API key names (never the keys), every link
         // (deleted ones are marked) and the click rows behind them. It is written as it is read, so a big account
         // doesn't have to fit in memory.
-        api.MapGet("/export", (HttpContext http, AppDbContext db, ShortUrlBuilder urls, TimeProvider time) =>
+        api.MapGet("/export", (HttpContext http, AppDbContext db, ShortUrlBuilder urls, TimeProvider time, ExportGuard exporting) =>
         {
             if (Refuse(http) is { } refusal) return refusal;
             var id = Caller.From(http).AccountId!.Value;
+            // The export holds a database connection while the browser reads, so an account runs one at a time.
+            if (!exporting.TryAdd(id))
+                return Results.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "An export is already running. Wait for it to finish.");
             http.Response.Headers.CacheControl = "no-store";
             var now = time.GetUtcNow().UtcDateTime;
-            return Results.Stream(stream => WriteExportAsync(stream, id, now, db, urls, http.RequestAborted),
+            return Results.Stream(async stream =>
+                {
+                    try { await WriteExportAsync(stream, id, now, db, urls, http.RequestAborted); }
+                    finally { exporting.Remove(id); }
+                },
                 "application/json", $"ovi-export-{now:yyyy-MM-dd}.json");
         })
         .RequireRateLimiting(RateLimits.Auth)
@@ -50,6 +66,9 @@ public static class AccountDataEndpoints
             var id = Caller.From(http).AccountId!.Value;
 
             await using var tx = await db.Database.BeginTransactionAsync();
+            // Lock the account row first. A request that is making a link for this account right now needs a share
+            // lock on it, so it waits for this transaction and then fails, instead of leaving a live link behind.
+            await db.Database.ExecuteSqlAsync($"SELECT \"Id\" FROM \"Users\" WHERE \"Id\" = {id} FOR UPDATE");
             var codes = await db.Links.IgnoreQueryFilters().Where(l => l.OwnerId == id).Select(l => l.Code).ToListAsync();
             var now = time.GetUtcNow().UtcDateTime;
             var mine = db.Links.IgnoreQueryFilters().Where(l => l.OwnerId == id);
@@ -151,6 +170,8 @@ public static class AccountDataEndpoints
         }
         w.WriteEndArray();
 
+        // Last, so a file that was cut short (no marker, or not valid JSON) can be told from a whole one.
+        w.WriteBoolean("complete", true);
         w.WriteEndObject();
         await w.FlushAsync(ct);
     }

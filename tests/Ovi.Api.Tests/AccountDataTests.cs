@@ -109,6 +109,25 @@ public sealed class AccountDataTests : IDisposable
         var json = await ExportAsync(await _factory.CreateUserClientAsync("ada"));
         Assert.AreEqual(0, json.GetProperty("links").GetArrayLength());
         Assert.AreEqual(0, json.GetProperty("clicks").GetArrayLength());
+        Assert.IsTrue(json.GetProperty("complete").GetBoolean(), "the marker that tells a whole file from a cut-off one");
+    }
+
+    [TestMethod]
+    public async Task An_account_can_export_again_after_one_finishes()
+    {
+        var ada = await _factory.CreateUserClientAsync("ada");
+        for (var i = 0; i < 3; i++) await ExportAsync(ada);
+    }
+
+    [TestMethod]
+    public void Only_one_export_runs_per_account_at_a_time()
+    {
+        var guard = new ExportGuard();
+        Assert.IsTrue(guard.TryAdd(1));
+        Assert.IsFalse(guard.TryAdd(1));
+        Assert.IsTrue(guard.TryAdd(2), "another account is not held up");
+        guard.Remove(1);
+        Assert.IsTrue(guard.TryAdd(1));
     }
 
     [TestMethod]
