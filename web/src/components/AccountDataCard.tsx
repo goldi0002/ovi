@@ -77,7 +77,9 @@ function DeleteAccountDialog({ api, onClose, onDeleted, onUnauthorized }: { api:
           <p>Want a copy first? Download your data before you go.</p>
         </div>
         <label className={field}>
-          Type <strong className="font-semibold text-ink">{CONFIRM_WORD}</strong> to confirm
+          <span>
+            Type <strong className="font-semibold text-ink">{CONFIRM_WORD}</strong> to confirm
+          </span>
           <input className={input} value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus autoComplete="off" spellCheck={false} />
         </label>
         {error && (
