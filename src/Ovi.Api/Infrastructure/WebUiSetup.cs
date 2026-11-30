@@ -112,6 +112,9 @@ public static class WebUiSetup
         foreach (var page in Pages)
             app.MapGet(page, ServeIndex).ExcludeFromDescription();
 
+        // A link-in-bio page. The UI shows it; ServeIndex marks it noindex, since it isn't in PublicPages.
+        app.MapGet("/b/{handle:regex(^[A-Za-z0-9_-]{{3,32}}$)}", ServeIndex).ExcludeFromDescription();
+
         // robots.txt and sitemap.xml are built per request so the URLs are right on whatever
         // address this server answers on: no domain is baked into the build.
         app.MapGet("/robots.txt", (HttpContext ctx) =>

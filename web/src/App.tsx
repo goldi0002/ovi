@@ -9,6 +9,7 @@ import { Spinner } from "./components/ui/primitives";
 import { ToastProvider } from "./components/ui/Toast";
 import { AdminPage } from "./pages/AdminPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
+import { BioPublicPage } from "./pages/BioPublicPage";
 import { ApiDocsPage, BitlyAlternativePage, QrCodeGeneratorPage, SelfHostPage, UtmBuilderPage } from "./pages/GuidePages";
 import { HomePage } from "./pages/HomePage";
 import { LinksPage } from "./pages/LinksPage";
@@ -17,7 +18,7 @@ import { PrivacyPage, TermsPage } from "./pages/LegalPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ReportPage } from "./pages/ReportPage";
 import { useOnline } from "./pwa";
-import { PAGES, scrollAfterNavigation, usePath } from "./router";
+import { PAGES, bioHandle, scrollAfterNavigation, usePath } from "./router";
 import { clearApiKey, loadApiKey, saveApiKey } from "./storage";
 import { container, errorBox } from "./ui";
 
@@ -125,6 +126,8 @@ function OviApp() {
         <span className="sr-only">Loading…</span>
       </main>
     );
+  } else if (bioHandle(path)) {
+    page = <BioPublicPage api={api} handle={bioHandle(path)!} />;
   } else if (path === PAGES.admin) {
     page = (
       <AdminPage

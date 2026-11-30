@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { isExpired, type AdminReport, type AdminUser, type ApiKeyInfo, type Link, type LinkStats, type Profile, type Provider, type Session } from "../api";
+import { isExpired, type AdminReport, type AdminUser, type ApiKeyInfo, type BioPage, type BioPageInput, type Link, type LinkStats, type Profile, type Provider, type Session } from "../api";
 
 export function link(overrides: Partial<Link> = {}): Link {
   const code = overrides.code ?? "abc1234";
@@ -63,6 +63,8 @@ interface FakeOptions {
   reports?: AdminReport[];
   /** The signed-in user's personal API keys. */
   apiKeys?: ApiKeyInfo[];
+  /** The signed-in user's link-in-bio page (a made one, or none). */
+  bio?: BioPage | null;
 }
 
 export function adminUser(overrides: Partial<AdminUser> = {}): AdminUser {
@@ -91,9 +93,11 @@ export function fakeApi({
   bulkRateLimited = false,
   reports = [],
   apiKeys = [],
+  bio = null,
 }: FakeOptions = {}) {
   const keys = [...apiKeys];
   const deletedAccounts: string[] = [];
+  const bioState: { page: BioPage | null; nextEntryId: number } = { page: bio, nextEntryId: 500 };
   let nextKeyId = 100;
   const store = [...links];
   const accounts = [...users];
@@ -112,6 +116,53 @@ export function fakeApi({
     const method = init.method ?? "GET";
     if (url.pathname === "/api/session")
       return json(200, { user: state.user, admin, providers, anonymousLinkDays: 30 } satisfies Session);
+    if (url.pathname === "/api/bio" && method === "GET") {
+      if (!state.user) return json(401, { title: "Sign in to make a link-in-bio page." });
+      return bioState.page ? json(200, bioState.page) : json(404, { title: "Not Found" });
+    }
+    if (url.pathname === "/api/bio" && method === "PUT") {
+      if (!state.user) return json(401, { title: "Sign in to make a link-in-bio page." });
+      const input = JSON.parse(String(init.body)) as BioPageInput;
+      if (input.handle === "taken") return json(409, { title: 'The handle "taken" is taken. Choose another.' });
+      const errors: Record<string, string[]> = {};
+      if (input.handle.length < 3) errors.handle = ["The handle must be 3 to 32 letters, digits, - or _."];
+      if (!input.title) errors.title = ["Give the page a title of 1 to 60 characters."];
+      input.entries.forEach((e, i) => {
+        if (!/^https?:\/\//.test(e.url)) errors[`entries[${i}].url`] = ["Enter a full web address starting with http:// or https://."];
+      });
+      if (Object.keys(errors).length > 0) return json(400, { errors });
+      const before = bioState.page?.entries ?? [];
+      bioState.page = {
+        handle: input.handle.toLowerCase(),
+        pageUrl: `http://localhost/b/${input.handle.toLowerCase()}`,
+        title: input.title,
+        description: input.description || null,
+        updatedAt: "2026-11-30T12:00:00Z",
+        entries: input.entries.map((e) => ({
+          id: e.id ?? bioState.nextEntryId++,
+          label: e.label,
+          url: e.url,
+          clicks: before.find((b) => b.id === e.id && b.url === e.url)?.clicks ?? 0,
+        })),
+      };
+      return json(200, bioState.page);
+    }
+    if (url.pathname === "/api/bio" && method === "DELETE") {
+      if (!bioState.page) return json(404, { title: "Not Found" });
+      bioState.page = null;
+      return json(204, undefined);
+    }
+    const publicBio = /^\/api\/bio\/([^/]+)$/.exec(url.pathname);
+    if (publicBio && method === "GET") {
+      const page = bioState.page;
+      if (!page || page.handle !== decodeURIComponent(publicBio[1]!).toLowerCase()) return json(404, { title: "Not Found" });
+      return json(200, {
+        handle: page.handle,
+        title: page.title,
+        description: page.description,
+        entries: page.entries.map((e) => ({ id: e.id, label: e.label, host: new URL(e.url).host })),
+      });
+    }
     if (url.pathname === "/api/keys" && method === "GET") return state.user ? json(200, keys) : json(401, { title: "Sign in to manage API keys." });
     if (url.pathname === "/api/keys" && method === "POST") {
       if (!state.user) return json(401, { title: "Sign in to manage API keys." });
@@ -311,5 +362,5 @@ export function fakeApi({
     return json(404, { title: "Not Found" });
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { fetchMock, store, state, accounts, submitted, openReports, keys, deletedAccounts };
+  return { fetchMock, store, state, accounts, submitted, openReports, keys, deletedAccounts, bioState };
 }

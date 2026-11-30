@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, type OviApi, type Profile } from "../api";
 import { AccountDataCard } from "../components/AccountDataCard";
 import { ApiKeysCard } from "../components/ApiKeysCard";
+import { BioCard } from "../components/BioCard";
 import { GitHubIcon, GoogleIcon } from "../components/ProviderIcons";
 import { Avatar, Badge, EmptyState, PageHeader, Skeleton, StatTile } from "../components/ui/primitives";
 import { formatDateTime, formatRelative } from "../format";
@@ -136,6 +137,8 @@ function ProfileView({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () 
         )}
         <p className="text-xs text-muted">Your name and email come from {loading ? "your sign-in provider" : provider}. Change them there and they update the next time you sign in.</p>
       </section>
+
+      <BioCard api={api} onUnauthorized={onUnauthorized} />
 
       <ApiKeysCard api={api} onUnauthorized={onUnauthorized} />
 
