@@ -1,11 +1,13 @@
 import { CalendarDays, ChartColumn, Link2, LogIn, MousePointerClick } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError, type OviApi, type Profile } from "../api";
+import { AccountDataCard } from "../components/AccountDataCard";
 import { ApiKeysCard } from "../components/ApiKeysCard";
 import { GitHubIcon, GoogleIcon } from "../components/ProviderIcons";
 import { Avatar, Badge, EmptyState, PageHeader, Skeleton, StatTile } from "../components/ui/primitives";
 import { formatDateTime, formatRelative } from "../format";
-import { AppLink, PAGES } from "../router";
+import { useToast } from "../components/ui/Toast";
+import { AppLink, navigate, PAGES } from "../router";
 import { button, card, container, errorBox } from "../ui";
 import { SignedOutPanel, usePageTitle } from "./common";
 
@@ -45,6 +47,14 @@ export function ProfilePage({ api, state, hasProfile, onLogIn, onUnauthorized }:
 function ProfileView({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () => void }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const notify = useToast();
+
+  // The server has already ended the session; leave the page and let the app notice it is signed out.
+  const onDeleted = useCallback(() => {
+    navigate(PAGES.home);
+    onUnauthorized();
+    notify("Your account was deleted");
+  }, [onUnauthorized, notify]);
 
   useEffect(() => {
     let current = true;
@@ -128,6 +138,8 @@ function ProfileView({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () 
       </section>
 
       <ApiKeysCard api={api} onUnauthorized={onUnauthorized} />
+
+      <AccountDataCard api={api} onDeleted={onDeleted} onUnauthorized={onUnauthorized} />
 
       <div className="flex flex-wrap gap-2">
         <AppLink href={PAGES.links} className={button("default", "md", "max-sm:w-full")}>

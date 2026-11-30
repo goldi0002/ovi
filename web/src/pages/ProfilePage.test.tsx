@@ -151,4 +151,48 @@ describe("Profile page", () => {
       expect(screen.getByText(/the most an account can have/)).toBeInTheDocument();
     });
   });
+  describe("Your data", () => {
+    it("offers the download as a plain link to the export", async () => {
+      fakeApi({ user: ada });
+      await openProfile();
+      const link = await screen.findByRole("link", { name: "Download my data" });
+      expect(link).toHaveAttribute("href", "/api/profile/export");
+      expect(link).toHaveAttribute("download");
+    });
+
+    it("needs the word delete before the account can be deleted", async () => {
+      const { deletedAccounts } = fakeApi({ user: ada });
+      await openProfile();
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "Delete account" }));
+      const dialog = within(screen.getByRole("dialog", { name: "Delete your account?" }));
+      const confirm = dialog.getByRole("button", { name: "Delete account" });
+      expect(confirm).toBeDisabled();
+      await user.type(dialog.getByLabelText(/Type delete to confirm/), "remove");
+      expect(confirm).toBeDisabled();
+      await user.clear(dialog.getByLabelText(/Type delete to confirm/));
+      await user.type(dialog.getByLabelText(/Type delete to confirm/), "delete");
+      expect(confirm).toBeEnabled();
+
+      await user.click(dialog.getByRole("button", { name: "Cancel" }));
+      expect(deletedAccounts).toHaveLength(0);
+    });
+
+    it("deletes the account, signs out and leaves the page", async () => {
+      const { deletedAccounts } = fakeApi({ user: ada });
+      await openProfile();
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "Delete account" }));
+      const dialog = within(screen.getByRole("dialog"));
+      await user.type(dialog.getByLabelText(/Type delete to confirm/), "delete");
+      await user.click(dialog.getByRole("button", { name: "Delete account" }));
+
+      await waitFor(() => expect(deletedAccounts).toEqual(["Ada Lovelace"]));
+      await waitFor(() => expect(window.location.pathname).toBe("/"));
+      expect(await within(screen.getByRole("banner")).findByRole("button", { name: "Sign in" })).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
 });

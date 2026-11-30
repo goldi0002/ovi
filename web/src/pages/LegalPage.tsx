@@ -100,7 +100,7 @@ const PRIVACY: Section[] = [
     body: [
       <>
         Click records are deleted after 400 days. Links made without an account stop working after 30 days. Links and accounts that belong to you stay until you
-        delete them or ask us to.
+        delete them. Deleting your account (on your profile page) removes it at once.
       </>,
     ],
   },
@@ -117,8 +117,10 @@ const PRIVACY: Section[] = [
     title: "Your choices",
     body: [
       <>
-        You can delete any of your links yourself from My Links. To see, correct or delete your account and the data tied to it, <Contact />. You can also remove
-        Ovi's access from your Google or GitHub account settings at any time.
+        You can delete any of your links yourself from My Links. On your profile page you can download everything tied to your account as a file, and delete
+        the account: it removes your account, API keys and click history and erases where your links pointed, while the short codes stay reserved so nobody can
+        take them over. To correct something, or if you can't sign in, <Contact />. You can also remove Ovi's access from your Google or GitHub account settings at
+        any time.
       </>,
       <>Ovi is not meant for children under 13.</>,
     ],

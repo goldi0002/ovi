@@ -16,6 +16,7 @@ builder.Services.AddScoped<ShortUrlBuilder>();
 builder.Services.AddSingleton<CodeSource>();
 builder.Services.AddSingleton<ClickRecorder>();
 builder.Services.AddSingleton<RedirectCache>();
+builder.Services.AddSingleton<Ovi.Api.Accounts.ExportGuard>();
 builder.Services.AddHostedService<ClickRetentionService>();
 builder.Services.AddOviRateLimits(builder.Configuration);
 builder.Services.AddOviAuth(builder.Configuration, builder.Environment);
@@ -95,6 +96,7 @@ app.MapGet("/health", async (AppDbContext db) =>
 app.MapGet("/health/live", () => Results.Ok(new { status = "ok" })).WithTags("Health");
 app.MapAuthEndpoints();
 app.MapApiKeyEndpoints();
+app.MapAccountDataEndpoints();
 app.MapLinkEndpoints();
 app.MapReportEndpoints();
 app.MapAdminEndpoints();
