@@ -32,6 +32,9 @@ public static class WebUiSetup
         ["/bitly-alternative"] = new(
             "A Bitly alternative that doesn't track your visitors · Ovi",
             "Ovi is a free, open-source URL shortener with QR codes and click stats that store no IP addresses. Use it hosted, or run your own copy with Docker."),
+        ["/url-shortener-api"] = new(
+            "A free URL shortener API with curl examples · Ovi",
+            "Create, list, edit and measure short links over HTTP with a personal API key. Free, JSON in and out, with curl examples for every call."),
     };
 
     /// <summary>What a search engine or a shared link should read about a page: its title and description.</summary>
@@ -164,6 +167,9 @@ public static class WebUiSetup
                   </url>
                   <url>
                     <loc>{Origin(ctx)}/bitly-alternative</loc>
+                  </url>
+                  <url>
+                    <loc>{Origin(ctx)}/url-shortener-api</loc>
                   </url>
                   <url>
                     <loc>{Origin(ctx)}/privacy</loc>

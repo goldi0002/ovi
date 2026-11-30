@@ -22,6 +22,8 @@ Ovi runs on one address: the same site serves the app and the short links, so th
 - `/self-host`: how to run your own copy with Docker Compose.
 - `/utm-link-builder`: add UTM campaign tags to a URL, then shorten it and get a QR code. No account needed.
 - `/bitly-alternative`: what Ovi does and does not do compared with a hosted shortener such as Bitly.
+- `/url-shortener-api`: the HTTP API with curl examples: personal API keys, creating, listing, editing and measuring links.
+- `/profile`: the signed-in user's account, link totals and personal API keys. Not indexed.
 - `/links`: the signed-in user's links, with clicks, status and stats. Not indexed.
 - `/links/analytics` and `/links/qr-codes`: click stats and QR codes for those links. Not indexed.
 - `/report`: report a harmful short link (phishing, malware, spam or other). No account needed; nothing about the reporter is stored.
@@ -29,11 +31,15 @@ Ovi runs on one address: the same site serves the app and the short links, so th
 
 ## API
 
+Send a personal API key in the `X-Api-Key` header (a signed-in user makes up to five on the profile page; they look like `ovi_…`, are shown once and can be revoked). A key acts as its owner for their own links only, and can't make keys or use admin routes. Signing out does not revoke keys; revoking one does, at once. The server's admin API key, set by whoever runs it, works for every link.
+
 - `POST /api/links` with `{"url": "https://example.com"}` creates a link. Optional: `customCode`, `expiresAt`.
 - `POST /api/links/bulk` with `{"urls": ["https://example.com/a", "https://example.com/b"]}` creates 1 to 25 links with random codes, all or nothing, and returns `{"items": [...]}` in input order. Optional: `expiresAt` for every link, or send `items` (`{"url", "customCode", "expiresAt"}` each) instead of `urls` for a custom code and expiry per link. Signed-in users and the API key only. Each URL counts as one link against the create rate limit.
 - `GET /api/links?page=1&pageSize=20` lists the caller's links. Optional: `q` (search), `status` (`all`, `active`, `expired`) and `sort` (`newest`, `clicks`, `expiring`).
 - `GET /api/links/{code}/stats?days=30` returns the click stats for one link; `days` is 1 to 365. The analytics page can export the numbers as CSV.
+- `PATCH /api/links/{code}` changes `url` or `expiresAt` (or `clearExpiry: true`).
 - `DELETE /api/links/{code}` deletes a link.
+- `GET`, `POST` and `DELETE /api/keys` list, make and revoke personal API keys. Browser session only: a key can't manage keys.
 - `POST /api/reports` with `{"link": "abc123", "reason": "phishing"}` reports a link as abusive. Optional: `details`. Needs the `X-Ovi-Request` header; no sign-in.
 - `GET /api/session` says who the caller is and which sign-in providers are turned on.
 - `GET /health` reports whether the database is reachable.

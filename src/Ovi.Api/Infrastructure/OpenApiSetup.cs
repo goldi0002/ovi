@@ -20,7 +20,7 @@ public static class OpenApiSetup
                     Type = SecuritySchemeType.ApiKey,
                     In = ParameterLocation.Header,
                     Name = CallerFilter.ApiKeyHeader,
-                    Description = "Admin API key: full access to every link. Without it, the API acts as the signed-in user (session cookie) or anonymously."
+                    Description = "A personal API key (ovi_…, made on the profile page): acts as its owner, for their own links only. Or the server's admin API key: full access to every link. Without a key, the API acts as the signed-in user (session cookie) or anonymously."
                 };
                 return Task.CompletedTask;
             });

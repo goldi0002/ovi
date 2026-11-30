@@ -13,7 +13,8 @@ public abstract record Caller
 {
     /// <summary>The API key (<paramref name="UserId"/> null) or a signed-in user on the admin list.</summary>
     public sealed record Admin(int? UserId) : Caller;
-    public sealed record User(int Id) : Caller;
+    /// <param name="ViaApiKey">True when a personal API key was sent. Such a caller is never an admin, needs no CSRF header and can't manage keys.</param>
+    public sealed record User(int Id, bool ViaApiKey = false) : Caller;
     public sealed record Anonymous : Caller;
 
     private const string ItemKey = "ovi.caller";
@@ -25,6 +26,9 @@ public abstract record Caller
     internal static void Set(HttpContext ctx, Caller caller) => ctx.Items[ItemKey] = caller;
 
     public bool SignedIn => this is Admin or User;
+
+    /// <summary>A signed-in browser session (not an API key of any kind). Only a session may manage personal keys.</summary>
+    public bool IsSession => this is User { ViaApiKey: false } or Admin { UserId: not null };
 
     /// <summary>The account behind the request, if it came with a session cookie.</summary>
     public int? AccountId => this switch { User u => u.Id, Admin a => a.UserId, _ => null };
@@ -61,7 +65,8 @@ public class CallerFilter(IConfiguration config, ApiKeyThrottle apiKeyThrottle) 
         if (problem is not null) return problem;
 
         // Cookies are sent by the browser automatically, so cookie-based changes need proof they came from Ovi's UI.
-        if (caller!.AccountId is not null && !HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method) &&
+        // A personal key is sent on purpose in a header, which a cross-site request can't add, so it needs no CSRF header.
+        if (caller!.AccountId is not null && caller is not Caller.User { ViaApiKey: true } && !HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method) &&
             !http.Request.Headers.ContainsKey(CsrfHeader))
             return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: $"Missing the {CsrfHeader} header.");
 
@@ -87,6 +92,27 @@ public class CallerFilter(IConfiguration config, ApiKeyThrottle apiKeyThrottle) 
             var expected = config["Auth:ApiKey"];
             if (!string.IsNullOrEmpty(expected) && KeysMatch(expected, provided.ToString()))
                 return (new Caller.Admin(null), null);
+
+            // A personal key belongs to an account: that account must still exist and not be suspended.
+            if (PersonalApiKeys.LooksLikeKey(provided.ToString()))
+            {
+                var hash = PersonalApiKeys.Hash(provided.ToString());
+                var keyDb = http.RequestServices.GetRequiredService<AppDbContext>();
+                var found = await keyDb.ApiKeys.AsNoTracking().Where(k => k.KeyHash == hash)
+                    .Join(keyDb.Users, k => k.UserId, u => u.Id, (k, u) => new { k.Id, k.KeyHash, k.LastUsedAt, UserId = u.Id, u.BlockedAt })
+                    .FirstOrDefaultAsync();
+                if (found is not null && PersonalApiKeys.HashesMatch(found.KeyHash, hash))
+                {
+                    if (found.BlockedAt is not null)
+                        return (null, Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "This account is suspended."));
+
+                    // "Last used" only needs to be roughly right, so it is written at most once an hour per key.
+                    var now = http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+                    if (found.LastUsedAt is null || now - found.LastUsedAt > TimeSpan.FromHours(1))
+                        await keyDb.ApiKeys.Where(k => k.Id == found.Id).ExecuteUpdateAsync(s => s.SetProperty(k => k.LastUsedAt, now));
+                    return (new Caller.User(found.UserId, ViaApiKey: true), null);
+                }
+            }
 
             apiKeyThrottle.RecordFailure(client);
             return (null, Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Missing or invalid API key."));

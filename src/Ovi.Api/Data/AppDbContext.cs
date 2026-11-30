@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Link> Links => Set<Link>();
     public DbSet<Click> Clicks => Set<Click>();
     public DbSet<LinkReport> LinkReports => Set<LinkReport>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -39,6 +40,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         user.Property(u => u.ProviderKey).HasMaxLength(64);
         user.Property(u => u.Name).HasMaxLength(Ovi.Api.Accounts.UserSignIn.MaxNameLength);
         user.Property(u => u.Email).HasMaxLength(320);
+
+        var apiKey = modelBuilder.Entity<ApiKey>();
+        apiKey.HasOne<User>().WithMany().HasForeignKey(k => k.UserId).OnDelete(DeleteBehavior.Cascade);
+        // Every request that sends a personal key looks it up by its hash.
+        apiKey.HasIndex(k => k.KeyHash).IsUnique();
+        apiKey.HasIndex(k => k.UserId);
+        apiKey.Property(k => k.Name).HasMaxLength(ApiKey.MaxNameLength);
+        apiKey.Property(k => k.KeyHash).HasMaxLength(64);
+        apiKey.Property(k => k.Prefix).HasMaxLength(Ovi.Api.Security.PersonalApiKeys.PrefixLength);
 
         var click = modelBuilder.Entity<Click>();
         click.HasOne<Link>().WithMany().HasForeignKey(c => c.LinkId).OnDelete(DeleteBehavior.Cascade);

@@ -30,6 +30,9 @@ export function MoreLinks({ className = "" }: { className?: string }) {
       <AppLink className={cls} href={PAGES.bitlyAlternative}>
         Bitly alternative
       </AppLink>
+      <AppLink className={cls} href={PAGES.apiDocs}>
+        API
+      </AppLink>
       <a className={cls} href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
         Source code
       </a>
@@ -323,6 +326,119 @@ export function BitlyAlternativePage() {
         <p>
           If you need those, a hosted commercial service is the right tool. If you want short links you control, with stats that respect the people who click, try Ovi
           on <AppLink className={linkClass} href={PAGES.home}>the home page</AppLink> or read how to <AppLink className={linkClass} href={PAGES.selfHost}>self-host it</AppLink>.
+        </p>
+      </Section>
+    </Guide>
+  );
+}
+
+/* ---------- API ---------- */
+
+/** The HTTP API for developers: how to get a personal key and every call, with curl examples. */
+export function ApiDocsPage({ signedIn, onLogIn }: { signedIn: boolean; onLogIn: () => void }) {
+  usePageTitle("URL shortener API");
+  // Examples use the address this page is served from, so a self-hosted copy shows its own.
+  const base = window.location.origin;
+  return (
+    <Guide
+      title="A free URL shortener API"
+      intro="Everything the Ovi website does works over HTTP, with JSON in and out. Make a personal API key, send it in a header, and script your own links from a shell, a CI job or an app."
+    >
+      <div className="mt-8 flex flex-wrap gap-2">
+        {signedIn ? (
+          <AppLink className={button("primary", "md")} href={PAGES.profile}>
+            Make an API key
+          </AppLink>
+        ) : (
+          <button type="button" className={button("primary", "md")} onClick={onLogIn}>
+            Sign in to make an API key
+          </button>
+        )}
+        <a className={button("default", "md")} href={`${SOURCE_URL}#readme`} target="_blank" rel="noopener noreferrer">
+          Read the README
+        </a>
+      </div>
+
+      <Section title="Get a key">
+        <p>
+          Sign in with Google or GitHub, open your <AppLink className={linkClass} href={PAGES.profile}>profile</AppLink> and choose <strong>Create key</strong>. The key is shown
+          once, so copy it then. An account can have up to five keys, and you can revoke one at any time: it stops working on its very next request.
+        </p>
+        <p>
+          Send the key in the <code>X-Api-Key</code> header. A key acts as you, for your own links only: it can&apos;t see anyone else&apos;s links, and it can&apos;t make or revoke
+          keys. Keep it secret like a password.
+        </p>
+        <Code>{`export OVI_KEY=ovi_your_key_here`}</Code>
+      </Section>
+
+      <Section title="Shorten a link">
+        <p>
+          Only <code>url</code> is needed. You can also send <code>customCode</code> (3 to 32 letters, digits, <code>-</code> or <code>_</code>) and <code>expiresAt</code> (a time
+          with an offset). Without an expiry, a link made with a key never expires.
+        </p>
+        <Code>{`curl -X POST ${base}/api/links \
+  -H "X-Api-Key: $OVI_KEY" -H "Content-Type: application/json" \
+  -d '{"url": "https://example.com/a/very/long/path", "customCode": "docs"}'`}</Code>
+        <p>The answer has the short link and its QR code:</p>
+        <Code>{`{
+  "code": "docs",
+  "shortUrl": "${base}/docs",
+  "qrCodeUrl": "${base}/docs/qr",
+  "url": "https://example.com/a/very/long/path",
+  "clicks": 0,
+  "createdAt": "2026-11-30T12:00:00Z",
+  "lastClickedAt": null,
+  "expiresAt": null
+}`}</Code>
+        <p>
+          To shorten up to 25 URLs in one request, <code>POST /api/links/bulk</code> with <code>{`{"urls": ["https://…", "https://…"]}`}</code>.
+        </p>
+      </Section>
+
+      <Section title="List, read and measure">
+        <Code>{`# Your links, newest first. Optional: q, status (all|active|expired), sort (newest|clicks|expiring), page, pageSize
+curl "${base}/api/links?q=docs&sort=clicks" -H "X-Api-Key: $OVI_KEY"
+
+# One link
+curl ${base}/api/links/docs -H "X-Api-Key: $OVI_KEY"
+
+# Clicks per day, top referrers, devices and browsers (days: 1 to 365, default 30)
+curl "${base}/api/links/docs/stats?days=7" -H "X-Api-Key: $OVI_KEY"
+
+# The QR code, as a PNG (no key needed)
+curl -o docs.png ${base}/docs/qr`}</Code>
+        <p>Stats never include IP addresses or full user agents: Ovi doesn&apos;t store them.</p>
+      </Section>
+
+      <Section title="Change or delete a link">
+        <p>
+          The code never changes. You can change where it goes or when it expires; leave a field out to keep it, or send <code>{`"clearExpiry": true`}</code> to remove the expiry.
+        </p>
+        <Code>{`curl -X PATCH ${base}/api/links/docs \
+  -H "X-Api-Key: $OVI_KEY" -H "Content-Type: application/json" \
+  -d '{"url": "https://example.com/new-place"}'
+
+curl -X DELETE ${base}/api/links/docs -H "X-Api-Key: $OVI_KEY"`}</Code>
+      </Section>
+
+      <Section title="Errors and limits">
+        <ul className="grid list-disc gap-1.5 pl-5">
+          <li>
+            <code>400</code> means something in the request is wrong; the body says which field. <code>401</code> is a missing, wrong or revoked key, and <code>403</code> is a
+            suspended account. <code>404</code> is a link that doesn&apos;t exist or isn&apos;t yours. <code>409</code> is a custom code that&apos;s taken.
+          </li>
+          <li>
+            <code>429</code> means slow down. Making and changing links is limited per account, and listing and stats are limited too. A client that sends many wrong keys is blocked
+            for a minute.
+          </li>
+          <li>Links to sites on Ovi&apos;s blocklist, or flagged by Google Safe Browsing where that is turned on, are refused.</li>
+        </ul>
+      </Section>
+
+      <Section title="Running your own copy">
+        <p>
+          The same API is in the copy you <AppLink className={linkClass} href={PAGES.selfHost}>host yourself</AppLink>, and its address replaces the one above. A self-hosted
+          server can also publish a live OpenAPI description of every endpoint: set <code>Swagger__Enabled=true</code> and open <code>/openapi/v1.json</code>.
         </p>
       </Section>
     </Guide>

@@ -1,6 +1,7 @@
 import { CalendarDays, ChartColumn, Link2, LogIn, MousePointerClick } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, type OviApi, type Profile } from "../api";
+import { ApiKeysCard } from "../components/ApiKeysCard";
 import { GitHubIcon, GoogleIcon } from "../components/ProviderIcons";
 import { Avatar, Badge, EmptyState, PageHeader, Skeleton, StatTile } from "../components/ui/primitives";
 import { formatDateTime, formatRelative } from "../format";
@@ -125,6 +126,8 @@ function ProfileView({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () 
         )}
         <p className="text-xs text-muted">Your name and email come from {loading ? "your sign-in provider" : provider}. Change them there and they update the next time you sign in.</p>
       </section>
+
+      <ApiKeysCard api={api} onUnauthorized={onUnauthorized} />
 
       <div className="flex flex-wrap gap-2">
         <AppLink href={PAGES.links} className={button("default", "md", "max-sm:w-full")}>
