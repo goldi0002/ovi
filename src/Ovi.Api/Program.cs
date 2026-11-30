@@ -95,6 +95,7 @@ app.MapGet("/health", async (AppDbContext db) =>
 app.MapGet("/health/live", () => Results.Ok(new { status = "ok" })).WithTags("Health");
 app.MapAuthEndpoints();
 app.MapApiKeyEndpoints();
+app.MapAccountDataEndpoints();
 app.MapLinkEndpoints();
 app.MapReportEndpoints();
 app.MapAdminEndpoints();

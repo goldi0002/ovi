@@ -93,6 +93,7 @@ export function fakeApi({
   apiKeys = [],
 }: FakeOptions = {}) {
   const keys = [...apiKeys];
+  const deletedAccounts: string[] = [];
   let nextKeyId = 100;
   const store = [...links];
   const accounts = [...users];
@@ -128,7 +129,7 @@ export function fakeApi({
       keys.splice(at, 1);
       return json(204, undefined);
     }
-    if (url.pathname === "/api/profile") {
+    if (method === "GET" && url.pathname === "/api/profile") {
       if (!state.user) return json(signedIn ? 404 : 401, { title: signedIn ? "The API key has no profile." : "Sign in to see your profile." });
       const mine = store;
       return json(200, {
@@ -139,6 +140,14 @@ export function fakeApi({
         activeLinks: mine.filter((l) => !isExpired(l)).length,
         totalClicks: mine.reduce((sum, l) => sum + l.clicks, 0),
       } satisfies Profile);
+    }
+    if (method === "DELETE" && url.pathname === "/api/profile") {
+      if (!state.user) return json(401, { title: "Sign in to manage your account." });
+      const { confirm } = JSON.parse(String(init.body ?? "{}")) as { confirm?: string };
+      if (confirm?.trim().toLowerCase() !== "delete") return json(400, { errors: { confirm: ['Type "delete" to confirm.'] } });
+      deletedAccounts.push(state.user.name);
+      state.user = null;
+      return json(204, undefined);
     }
     if (method === "POST" && url.pathname === "/api/logout") {
       state.user = null;
@@ -302,5 +311,5 @@ export function fakeApi({
     return json(404, { title: "Not Found" });
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { fetchMock, store, state, accounts, submitted, openReports, keys };
+  return { fetchMock, store, state, accounts, submitted, openReports, keys, deletedAccounts };
 }

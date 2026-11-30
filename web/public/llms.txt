@@ -40,6 +40,7 @@ Send a personal API key in the `X-Api-Key` header (a signed-in user makes up to 
 - `PATCH /api/links/{code}` changes `url` or `expiresAt` (or `clearExpiry: true`).
 - `DELETE /api/links/{code}` deletes a link.
 - `GET`, `POST` and `DELETE /api/keys` list, make and revoke personal API keys. Browser session only: a key can't manage keys.
+- `GET /api/profile/export` downloads everything tied to the account as JSON, and `DELETE /api/profile` with `{"confirm": "delete"}` deletes the account (links stop working and their destinations are erased; the codes stay reserved). Browser session only.
 - `POST /api/reports` with `{"link": "abc123", "reason": "phishing"}` reports a link as abusive. Optional: `details`. Needs the `X-Ovi-Request` header; no sign-in.
 - `GET /api/session` says who the caller is and which sign-in providers are turned on.
 - `GET /health` reports whether the database is reachable.

@@ -78,6 +78,9 @@ export interface CreatedApiKey {
   key: string;
 }
 
+/** Everything Ovi holds about the account, as one JSON file. A plain link, so the browser downloads it with its cookie. */
+export const ACCOUNT_EXPORT_URL = "/api/profile/export";
+
 export const MAX_API_KEYS = 5;
 
 export interface DailyCount {
@@ -274,6 +277,11 @@ export class OviApi {
 
   revokeApiKey(id: number): Promise<void> {
     return this.request(`/api/keys/${id}`, { method: "DELETE" });
+  }
+
+  /** Deletes the account for good. `confirm` must be the word "delete"; the server ends the session. */
+  deleteAccount(confirm: string): Promise<void> {
+    return this.request("/api/profile", { method: "DELETE", body: JSON.stringify({ confirm }) });
   }
 
   logout(): Promise<void> {
