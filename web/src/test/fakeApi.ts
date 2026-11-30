@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { AdminReport, AdminUser, Link, LinkStats, Provider, Session } from "../api";
+import { isExpired, type AdminReport, type AdminUser, type Link, type LinkStats, type Profile, type Provider, type Session } from "../api";
 
 export function link(overrides: Partial<Link> = {}): Link {
   const code = overrides.code ?? "abc1234";
@@ -106,6 +106,18 @@ export function fakeApi({
     const method = init.method ?? "GET";
     if (url.pathname === "/api/session")
       return json(200, { user: state.user, admin, providers, anonymousLinkDays: 30 } satisfies Session);
+    if (url.pathname === "/api/profile") {
+      if (!state.user) return json(signedIn ? 404 : 401, { title: signedIn ? "The API key has no profile." : "Sign in to see your profile." });
+      const mine = store;
+      return json(200, {
+        ...state.user,
+        createdAt: "2026-10-01T10:00:00Z",
+        lastLoginAt: "2026-11-16T10:00:00Z",
+        links: mine.length,
+        activeLinks: mine.filter((l) => !isExpired(l)).length,
+        totalClicks: mine.reduce((sum, l) => sum + l.clicks, 0),
+      } satisfies Profile);
+    }
     if (method === "POST" && url.pathname === "/api/logout") {
       state.user = null;
       return json(204, undefined);

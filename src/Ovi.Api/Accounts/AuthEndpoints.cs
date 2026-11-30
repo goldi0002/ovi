@@ -15,6 +15,15 @@ public record SessionUser(string Name, string? Email, string Provider, bool IsAd
 /// <param name="AnonymousLinkDays">How long links made without signing in last.</param>
 public record SessionResponse(SessionUser? User, bool Admin, IReadOnlyList<string> Providers, int AnonymousLinkDays);
 
+/// <summary>The account page: who you are and a few totals for your links.</summary>
+/// <param name="Provider">"google" or "github".</param>
+/// <param name="Links">Links you have made and not deleted.</param>
+/// <param name="ActiveLinks">Of those, the ones that haven't expired.</param>
+/// <param name="TotalClicks">Clicks on those links.</param>
+public record ProfileResponse(
+    string Name, string? Email, string Provider, bool IsAdmin, DateTime CreatedAt, DateTime LastLoginAt,
+    int Links, int ActiveLinks, long TotalClicks);
+
 public static class AuthEndpoints
 {
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
@@ -43,6 +52,33 @@ public static class AuthEndpoints
         })
         .RequireRateLimiting(RateLimits.Read)
         .Produces<SessionResponse>();
+
+        // The profile page. The admin API key has no account behind it, so it has no profile either.
+        api.MapGet("/profile", async (HttpContext http, AppDbContext db, TimeProvider time) =>
+        {
+            var caller = Caller.From(http);
+            if (!caller.SignedIn) return Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Sign in to see your profile.");
+            if (caller.AccountId is not { } id) return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "The API key has no profile.");
+
+            var user = await db.Users.AsNoTracking().Where(u => u.Id == id).FirstOrDefaultAsync();
+            if (user is null) return Results.NotFound();
+
+            var now = time.GetUtcNow().UtcDateTime;
+            var mine = db.Links.AsNoTracking().Where(l => l.OwnerId == id);
+            var totals = await mine.GroupBy(_ => 1).Select(g => new
+            {
+                Links = g.Count(),
+                Active = g.Count(l => l.ExpiresAt == null || l.ExpiresAt > now),
+                Clicks = g.Sum(l => (long)l.Clicks),
+            }).FirstOrDefaultAsync();
+
+            return Results.Ok(new ProfileResponse(user.Name, user.Email, user.Provider, caller is Caller.Admin, user.CreatedAt, user.LastLoginAt,
+                totals?.Links ?? 0, totals?.Active ?? 0, totals?.Clicks ?? 0));
+        })
+        .RequireRateLimiting(RateLimits.Read)
+        .Produces<ProfileResponse>()
+        .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status404NotFound);
 
         // A session is a self-contained cookie, so clearing the browser's copy isn't enough: a copied cookie would keep
         // working. Bumping the account's stamp ends every session for this user, on every device.

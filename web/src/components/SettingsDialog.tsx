@@ -1,8 +1,9 @@
-import { Code, Download, LogOut, Monitor, Moon, Share, Sun } from "lucide-react";
+import { Code, Download, LogOut, Monitor, Moon, Share, Sun, User } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ThemeChoice } from "../storage";
 import { LegalLinks } from "../pages/LegalPage";
 import { useInstall } from "../pwa";
+import { AppLink, PAGES } from "../router";
 import { useTheme } from "../theme";
 import { button, eyebrow } from "../ui";
 import type { Account } from "./Header";
@@ -37,6 +38,16 @@ export function SettingsDialog({ account, onClose, onSignOut }: { account: Accou
             </span>
           )}
         </div>
+        {account.provider && (
+          <AppLink
+            href={PAGES.profile}
+            onClick={onClose}
+            className={button("default", "md", "justify-self-start max-sm:w-full")}
+          >
+            <User />
+            View profile
+          </AppLink>
+        )}
         <p className="text-xs text-muted">
           {account.provider
             ? `Your name and email come from ${account.provider === "google" ? "Google" : "GitHub"}. Change them there and they update the next time you sign in.`

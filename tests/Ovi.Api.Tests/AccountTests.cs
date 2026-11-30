@@ -53,6 +53,56 @@ public sealed class AccountTests : IDisposable
         Assert.IsTrue(admin!.Admin);
     }
 
+    // ---- Profile ----
+
+    [TestMethod]
+    public async Task Profile_shows_the_account_and_only_its_own_link_totals()
+    {
+        var ada = await _factory.CreateUserClientAsync("ada");
+        var bob = await _factory.CreateUserClientAsync("bob");
+        var first = await CreateAsync(ada, new("https://example.com/one"));
+        await CreateAsync(ada, new("https://example.com/two", ExpiresAt: _factory.Time.GetUtcNow().AddDays(1)));
+        var gone = await CreateAsync(ada, new("https://example.com/gone"));
+        await CreateAsync(bob, new("https://example.com/bobs"));
+        Assert.AreEqual(HttpStatusCode.NoContent, (await ada.DeleteAsync($"/api/links/{gone.Code}")).StatusCode);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Links.Where(l => l.Code == first.Code).ExecuteUpdateAsync(s => s.SetProperty(l => l.Clicks, 7));
+        }
+
+        var profile = (await ada.GetFromJsonAsync<ProfileResponse>("/api/profile"))!;
+        Assert.AreEqual("User ada", profile.Name);
+        Assert.AreEqual("ada@example.com", profile.Email);
+        Assert.AreEqual("github", profile.Provider); // what the test sign-in helper uses
+        Assert.IsFalse(profile.IsAdmin);
+        Assert.AreEqual(2, profile.Links);       // the deleted link doesn't count
+        Assert.AreEqual(2, profile.ActiveLinks);
+        Assert.AreEqual(7, profile.TotalClicks); // and neither does bob's
+    }
+
+    [TestMethod]
+    public async Task Profile_counts_expired_links_as_not_active_and_is_zero_for_a_new_account()
+    {
+        var ada = await _factory.CreateUserClientAsync("ada");
+        var empty = (await ada.GetFromJsonAsync<ProfileResponse>("/api/profile"))!;
+        Assert.AreEqual((0, 0, 0L), (empty.Links, empty.ActiveLinks, empty.TotalClicks));
+
+        await CreateAsync(ada, new("https://example.com/short", ExpiresAt: _factory.Time.GetUtcNow().AddMinutes(5)));
+        await CreateAsync(ada, new("https://example.com/forever"));
+        _factory.Time.Advance(TimeSpan.FromHours(1));
+        var later = (await ada.GetFromJsonAsync<ProfileResponse>("/api/profile"))!;
+        Assert.AreEqual(2, later.Links);
+        Assert.AreEqual(1, later.ActiveLinks);
+    }
+
+    [TestMethod]
+    public async Task Profile_needs_an_account_not_a_visitor_or_the_api_key()
+    {
+        Assert.AreEqual(HttpStatusCode.Unauthorized, (await _factory.CreateUnauthedClient().GetAsync("/api/profile")).StatusCode);
+        Assert.AreEqual(HttpStatusCode.NotFound, (await _factory.CreateAuthedClient().GetAsync("/api/profile")).StatusCode);
+    }
+
     [TestMethod]
     public async Task Signing_in_again_reuses_the_account()
     {

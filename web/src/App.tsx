@@ -14,6 +14,7 @@ import { HomePage } from "./pages/HomePage";
 import { LinksPage } from "./pages/LinksPage";
 import { QrCodesPage } from "./pages/QrCodesPage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { ReportPage } from "./pages/ReportPage";
 import { useOnline } from "./pwa";
 import { PAGES, scrollAfterNavigation, usePath } from "./router";
@@ -145,6 +146,8 @@ function OviApp() {
     page = <UtmBuilderPage api={api} signedIn={signedIn} anonymousLinkDays={current?.anonymousLinkDays ?? 30} onLogIn={openLogin} onUnauthorized={onUnauthorized} />;
   } else if (path === PAGES.bitlyAlternative) {
     page = <BitlyAlternativePage />;
+  } else if (path === PAGES.profile) {
+    page = <ProfilePage api={api} state={accountState} hasProfile={current?.user != null} onLogIn={openLogin} onUnauthorized={onUnauthorized} />;
   } else if (path === PAGES.report) {
     page = <ReportPage api={api} />;
   } else if (path === PAGES.links) {

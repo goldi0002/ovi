@@ -1,6 +1,6 @@
-import { ChartColumn, Flag, LayoutDashboard, Link2, LogOut, Monitor, Moon, QrCode, Settings, Shield, Sun } from "lucide-react";
+import { ChartColumn, Flag, LayoutDashboard, Link2, LogOut, Monitor, Moon, QrCode, Settings, Shield, Sun, User } from "lucide-react";
 import type { Provider } from "../api";
-import { AppLink, PAGES } from "../router";
+import { AppLink, PAGES, navigate } from "../router";
 import type { ThemeChoice } from "../storage";
 import { useTheme } from "../theme";
 import { button, eyebrow, focusRing, iconButton } from "../ui";
@@ -143,6 +143,7 @@ export function Header({ path, ready, isAdmin, account, onLogIn, onSignOut, onOp
               </p>
             }
             items={[
+              ...(account.provider ? [{ label: "Profile", icon: <User />, onSelect: () => navigate(PAGES.profile) }] : []),
               { label: "Settings", icon: <Settings />, onSelect: onOpenSettings },
               { label: "Sign out", icon: <LogOut />, onSelect: onSignOut, destructive: true },
             ]}
