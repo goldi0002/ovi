@@ -106,10 +106,10 @@ function ProfileView({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () 
         )}
       </section>
 
-      <dl className="grid grid-cols-3 gap-4 max-sm:grid-cols-1 max-sm:gap-3">
-        <StatTile label="Links" icon={<Link2 />} loading={loading} value={numbers.format(profile?.links ?? 0)} />
-        <StatTile label="Active links" icon={<ChartColumn />} loading={loading} value={numbers.format(profile?.activeLinks ?? 0)} note="Not expired" />
-        <StatTile label="Total clicks" icon={<MousePointerClick />} loading={loading} value={numbers.format(profile?.totalClicks ?? 0)} />
+      <dl className="grid grid-cols-3 gap-4 max-sm:gap-2.5">
+        <StatTile compact label="Links" icon={<Link2 />} loading={loading} value={numbers.format(profile?.links ?? 0)} />
+        <StatTile compact label="Active links" icon={<ChartColumn />} loading={loading} value={numbers.format(profile?.activeLinks ?? 0)} note="Not expired" />
+        <StatTile compact label="Total clicks" icon={<MousePointerClick />} loading={loading} value={numbers.format(profile?.totalClicks ?? 0)} />
       </dl>
 
       <section className={`${card} grid gap-3 p-5 sm:p-6`} aria-label="Dates">
