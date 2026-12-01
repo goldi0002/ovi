@@ -131,6 +131,12 @@
 }
 
 @layer base {
+  /* A grid with no column template makes one column as wide as its widest content, so one long link or name pushed
+     the whole page sideways on phones. Let that column shrink instead; any grid-cols-* utility still overrides this. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   /* System by default; the toggle pins one scheme. color-scheme also themes scrollbars and form controls. */
   :root {
     color-scheme: light dark;

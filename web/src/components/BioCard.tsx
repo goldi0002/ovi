@@ -340,7 +340,8 @@ function BioEditor({
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-2 max-sm:grid max-sm:grid-cols-2">
+        {/* Stays in view while the list of links scrolls, so saving never means scrolling back down. */}
+        <div className="sticky bottom-0 -mx-1 flex justify-end gap-2 border-t border-line bg-raised px-1 pt-3 pb-1 max-sm:grid max-sm:grid-cols-2">
           <button type="button" className={button("default", "md")} onClick={onClose}>
             Cancel
           </button>

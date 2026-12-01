@@ -177,17 +177,32 @@ export function Avatar({ name, className = "size-8 text-xs" }: { name: string; c
 }
 
 /** One headline number: a label above it, and an optional note below. */
-export function StatTile({ label, value, note, icon, loading = false }: { label: string; value: ReactNode; note?: ReactNode; icon?: ReactNode; loading?: boolean }) {
+/** `compact` makes a tile small enough for three in a row on a phone: no icon or note, a smaller number. */
+export function StatTile({
+  label,
+  value,
+  note,
+  icon,
+  loading = false,
+  compact = false,
+}: {
+  label: string;
+  value: ReactNode;
+  note?: ReactNode;
+  icon?: ReactNode;
+  loading?: boolean;
+  compact?: boolean;
+}) {
   return (
-    <div className={`${card} min-w-0 px-4 py-4 sm:px-5`}>
-      <dt className="flex items-center gap-2 text-[0.8125rem] font-medium text-muted [&_svg]:size-4">
+    <div className={`${card} min-w-0 px-4 py-4 sm:px-5 ${compact ? "max-sm:px-3 max-sm:py-3" : ""}`}>
+      <dt className={`flex items-center gap-2 text-[0.8125rem] font-medium text-muted [&_svg]:size-4 ${compact ? "max-sm:text-xs [&_svg]:max-sm:hidden" : ""}`}>
         {icon}
         {label}
       </dt>
-      <dd className="mt-2 text-[1.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums">
+      <dd className={`mt-2 text-[1.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums ${compact ? "max-sm:text-2xl" : ""}`}>
         {loading ? <Skeleton className="h-7 w-16" /> : value}
       </dd>
-      {note && <dd className="mt-2 line-clamp-2 text-xs text-muted">{note}</dd>}
+      {note && <dd className={`mt-2 line-clamp-2 text-xs text-muted ${compact ? "max-sm:hidden" : ""}`}>{note}</dd>}
     </div>
   );
 }
