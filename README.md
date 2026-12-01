@@ -61,8 +61,8 @@ Ovi is for people who want a short-link service they can run in a couple of minu
 | Runs as | One container plus Postgres | A server, with a separate web client or its own UI | A PHP app on a web server | A larger stack of separate services |
 | Web UI included | Yes, in the same container | Separate project | Yes | Yes |
 | QR code for every link | Yes, built in | Yes | Via plugin | Yes |
-| Click stats that never store IP addresses or full user agents | Yes, by design | See its docs | See its docs | See its docs |
-| Licence | AGPL-3.0 | MIT | MIT | AGPL-3.0 core |
+| Click stats that never store IP addresses or full user agents | Yes, by design | Stores an anonymized IP by default; IP tracking can be switched off ([docs](https://shlink.io/documentation/tracking-visits)) | Stores the IP address and user agent of each click in its log table ([plugin source](https://github.com/YOURLS/dont-log-bots)) | See its docs |
+| Licence | AGPL-3.0 | MIT | MIT | AGPL-3.0 core, with a commercial `/ee` part ([repo](https://github.com/dubinc/dub)) |
 
 Choose Shlink if you want a mature, API-first service with many integrations, YOURLS for its plugin ecosystem, and Dub for a full link-management product. Choose Ovi if you want something small, with a UI and QR codes out of the box, and privacy-respecting stats from the first click. If something in the table is out of date, [open an issue](https://github.com/goldi0002/ovi/issues).
 
