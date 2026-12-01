@@ -37,7 +37,7 @@ services:
       # Direct host, used only to run migrations at startup:
       - key: DATABASE_URL_UNPOOLED
         sync: false
-      # Sign-in. Create the OAuth apps as described in the README ("Sign-in with Google and GitHub"),
+      # Sign-in. Create the OAuth apps as described in the docs (https://goldi0002.github.io/ovi/sign-in/),
       # with callback URLs <site>/auth/callback/google and <site>/auth/callback/github.
       # A provider stays off until both of its values are set.
       - key: Auth__Google__ClientId
@@ -48,7 +48,7 @@ services:
         sync: false
       - key: Auth__GitHub__ClientSecret
         sync: false
-      # Google Safe Browsing key (see the README, "Abuse protection"). The check stays off until it's set.
+      # Google Safe Browsing key (see the docs, https://goldi0002.github.io/ovi/abuse-protection/). The check stays off until it's set.
       - key: SafeBrowsing__ApiKey
         sync: false
       # Comma-separated verified emails that get the Admin dashboard when signed in.

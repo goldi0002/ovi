@@ -17,14 +17,14 @@ Ovi is built by a team of Claude Code agents: a lead plus eleven teammates. They
 | **security** | Security reviewer | Review only; files GitHub issue drafts | `security-reviewer` |
 | **reviewer** | Code reviewer | Review only | `code-reviewer` |
 | **devops** | DevOps engineer | `.github/**`, `Dockerfile`, `render.yaml`, `scripts/**` | `devops-engineer` |
-| **writer** | Technical writer | `README.md`, `docs/**` (except decisions), `web/public/llms.txt`, FAQ text | `tech-writer` |
+| **writer** | Technical writer | `README.md`, `docs/**` (except decisions), `mkdocs.yml`, `web/public/llms.txt`, FAQ text | `tech-writer` |
 
 Start the team with the names above, so everyone can message everyone by name. Each teammate is spawned from its agent definition, for example "spawn a teammate named backend using the backend-dev agent type".
 
 ### Ownership
 
 - **Only the owner edits a file.** If you need a change in someone else's area, message the owner with the exact change and the reason. They make it, or tell you why not.
-- **Areas that overlap are agreed first.** A new endpoint, for example, needs backend for the code, qa for the tests, frontend for `api.ts` and writer for the README.
+- **Areas that overlap are agreed first.** A new endpoint, for example, needs backend for the code, qa for the tests, frontend for `api.ts` and writer for the endpoint reference in `docs/api/`.
 - **Two agents never edit the same file at the same time.**
 
 ## The workflow
@@ -43,7 +43,7 @@ Every piece of work, from a one-line fix to a feature, follows these steps. For 
    - Each sends findings to the author with file:line, severity, a concrete failure scenario and a suggested fix.
    - The author fixes the finding or argues against it. The reviewer confirms the fix.
    - Unresolved findings go to the lead.
-7. **Document (writer).** README, API table, FAQ, `llms.txt` and changelog notes, matching the shipped behaviour exactly.
+7. **Document (writer).** The pages in `docs/` (API reference, configuration, guides), the FAQ, `llms.txt` and changelog notes, matching the shipped behaviour exactly. `python3 scripts/check-docs.py` and `mkdocs build --strict` must pass (see [Documentation](documentation.md)).
 8. **Ship (lead, devops).**
    - The lead checks the definition of done, commits, and opens the PR when the owner has asked for one.
    - devops watches CI and owns CI failures.
@@ -55,6 +55,7 @@ Every piece of work, from a one-line fix to a feature, follows these steps. For 
 - [ ] The web UI passes `npm run typecheck`, `npm run build` and `npm test`.
 - [ ] There are no pending EF model changes, or there is a reviewed migration.
 - [ ] `scripts/check-packages.py` passes.
+- [ ] The docs describe the change, and `scripts/check-docs.py` passes (a new setting, route, reserved code or page is in `docs/`).
 - [ ] New behaviour has tests, including failure paths and authorization.
 - [ ] reviewer and security have both signed off, with no open findings.
 - [ ] UI changes have been checked in light and dark, desktop and phone, and work by keyboard.

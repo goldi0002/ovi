@@ -1,0 +1,3 @@
+# Build tools for the documentation site (see docs/documentation.md). Not part of the app or its image.
+mkdocs==1.6.1
+mkdocs-material==9.8.2

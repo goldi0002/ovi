@@ -25,7 +25,8 @@ public sealed class SafeBrowsingTests : IDisposable
     private OviApiFactory Factory(string? key = Key, Dictionary<string, string?>? extra = null)
     {
         var settings = new Dictionary<string, string?>(extra ?? []);
-        if (key is not null) settings["SafeBrowsing:ApiKey"] = key;
+        // No key means no key even if the machine running the tests has SafeBrowsing__ApiKey set (as the cloud environment does).
+        settings["SafeBrowsing:ApiKey"] = key ?? "";
         var f = new OviApiFactory(settings);
         _factories.Add(f);
         return f;

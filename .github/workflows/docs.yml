@@ -1,0 +1,75 @@
+name: Docs
+
+# Builds the documentation site (MkDocs) for every change to the docs, so a broken link or a page missing from the nav
+# fails the pull request, and publishes it to GitHub Pages from `main`. See docs/documentation.md.
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "docs-requirements.txt"
+      - "scripts/check-docs.py"
+      - ".github/workflows/docs.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "docs-requirements.txt"
+      - "scripts/check-docs.py"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install MkDocs
+        run: |
+          python3 -m venv .venv-docs
+          .venv-docs/bin/pip install --quiet -r docs-requirements.txt
+
+      - name: Check the docs match the code
+        run: python3 scripts/check-docs.py
+
+      # --strict turns every warning (a broken link, a page missing from the nav) into a failure.
+      - name: Build
+        run: .venv-docs/bin/mkdocs build --strict
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+
+  # Only on main, and the only job that can push: it writes the built site to the gh-pages branch.
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install MkDocs
+        run: |
+          python3 -m venv .venv-docs
+          .venv-docs/bin/pip install --quiet -r docs-requirements.txt
+
+      - name: Deploy
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          .venv-docs/bin/mkdocs gh-deploy --force --strict
+        env:
+          NO_MKDOCS_2_WARNING: "1"

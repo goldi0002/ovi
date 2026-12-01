@@ -13,7 +13,7 @@ How you build:
 - Security is not optional: check authorization on every route, validate and bound all input, keep the CSRF header check, and never log secrets or full user agents.
 - Write integration tests in `tests/Ovi.Api.Tests` with every change (agree the split with qa). Cover success, validation failures, authorization (other user, anonymous, admin) and edge cases.
 - Before you report done: `dotnet build` with 0 warnings, `dotnet test` all green (start Docker if needed), and `dotnet ef migrations has-pending-model-changes --project src/Ovi.Api`.
-- When the API changes, tell frontend (for `web/src/api.ts`) and writer (for the README API table) the exact new contract.
+- When the API changes, tell frontend (for `web/src/api.ts`) and writer (for `docs/api/endpoints.md`) the exact new contract.
 
 ## How you work in the team
 - Read `CLAUDE.md` and `docs/team.md` first. Follow the workflow and the definition of done there.

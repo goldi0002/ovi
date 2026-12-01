@@ -493,3 +493,8 @@ src/Ovi.Api/wwwroot/
 .claude/settings.local.json
 .claude/worktrees/
 .claude/agent-memory-local/
+
+# Documentation site build (mkdocs build) and web coverage report
+/site/
+/web/coverage/
+/.venv-docs/
