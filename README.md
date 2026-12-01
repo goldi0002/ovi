@@ -308,6 +308,11 @@ Redirects and QR codes are public.
 | `GET` | `/api/keys` | session | List your personal API keys (name, first characters, created, last used), newest first. Never returns a key. A key can't call it: 403 |
 | `POST` | `/api/keys` | session | Make a key. Body: `{ "name": "CLI on my laptop" }` (1 to 64 characters). Returns 201 `{ "info": {...}, "key": "ovi_..." }`: the key is shown this once. 400 for a bad name, 409 at five keys |
 | `DELETE` | `/api/keys/{id}` | session | Revoke one of your keys. It stops working on its next request. 404 if it isn't yours |
+| `GET` | `/api/bio` | session | Your link-in-bio page: handle, public address, title, description and each entry's label, destination and click count. 404 if you have none. A key can't call it: 403 |
+| `PUT` | `/api/bio` | session | Make or replace your page. Body: `{ "handle", "title", "description", "entries": [{ "id"?, "label", "url" }] }` (3-32 character handle, up to 20 entries; destinations follow the same rules as short links, including the blocklist and Safe Browsing). An entry with its `id` keeps its click count unless its URL changed. 400 for bad input, 409 if the handle is taken |
+| `DELETE` | `/api/bio` | session | Delete your page. 204, or 404 if you have none |
+| `GET` | `/api/bio/{handle}` | none | A page as visitors see it: title, description and each entry's label, id and site (never the destination). 404 if there is none or its owner is suspended |
+| `GET` | `/b/{handle}/{id}` | none | Follow an entry: counts the click and redirects (302). 404 for an unknown entry, 410 if its site was blocked |
 | `GET` | `/api/profile` | session, key | Your name, email, provider, link totals and dates. 404 for the server's admin API key, which has no account |
 | `GET` | `/api/profile/export` | session | Download everything tied to your account as one JSON file: account, API key names and prefixes (never keys), every link (deleted ones carry `deletedAt`) and each click's time, referrer, device and browser. A key can't call it: 403 |
 | `DELETE` | `/api/profile` | session | Delete your account. Body: `{ "confirm": "delete" }` (400 without it). Removes the account, API keys and clicks, erases each link's destination and keeps the short codes reserved as deleted links, ends every session. 204 |

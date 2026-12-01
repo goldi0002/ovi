@@ -83,6 +83,43 @@ export const ACCOUNT_EXPORT_URL = "/api/profile/export";
 
 export const MAX_API_KEYS = 5;
 
+/** Limits of a link-in-bio page; the server enforces them too. */
+export const BIO_LIMITS = { entries: 20, title: 60, description: 200, label: 80, handleMin: 3, handleMax: 32 } as const;
+
+/** One entry of the owner's page, with how often it was followed. */
+export interface BioEntry {
+  id: number;
+  label: string;
+  url: string;
+  clicks: number;
+}
+
+/** The signed-in owner's link-in-bio page. */
+export interface BioPage {
+  handle: string;
+  pageUrl: string;
+  title: string;
+  description: string | null;
+  updatedAt: string;
+  entries: BioEntry[];
+}
+
+/** What is sent to make or replace the page. An entry with an `id` keeps its click count. */
+export interface BioPageInput {
+  handle: string;
+  title: string;
+  description: string;
+  entries: { id?: number; label: string; url: string }[];
+}
+
+/** A page as a visitor sees it: labels and the destination's site, never the destination. */
+export interface PublicBioPage {
+  handle: string;
+  title: string;
+  description: string | null;
+  entries: { id: number; label: string; host: string }[];
+}
+
 export interface DailyCount {
   date: string;
   count: number;
@@ -277,6 +314,29 @@ export class OviApi {
 
   revokeApiKey(id: number): Promise<void> {
     return this.request(`/api/keys/${id}`, { method: "DELETE" });
+  }
+
+  /** The owner's page, or null if they haven't made one. */
+  async bioPage(): Promise<BioPage | null> {
+    try {
+      return await this.request<BioPage>("/api/bio");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  /** Makes the page, or replaces it with this one. */
+  saveBioPage(input: BioPageInput): Promise<BioPage> {
+    return this.request("/api/bio", { method: "PUT", body: JSON.stringify(input) });
+  }
+
+  deleteBioPage(): Promise<void> {
+    return this.request("/api/bio", { method: "DELETE" });
+  }
+
+  publicBio(handle: string): Promise<PublicBioPage> {
+    return this.request(`/api/bio/${encodeURIComponent(handle)}`);
   }
 
   /** Deletes the account for good. `confirm` must be the word "delete"; the server ends the session. */

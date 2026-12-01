@@ -134,6 +134,28 @@ public static class AccountDataEndpoints
         }
         w.WriteEndArray();
 
+        // The link-in-bio page, if there is one, with how often each entry was followed.
+        if (await db.BioPages.AsNoTracking().Include(b => b.Entries).FirstOrDefaultAsync(b => b.UserId == userId, ct) is { } bio)
+        {
+            w.WriteStartObject("bioPage");
+            w.WriteString("handle", bio.Handle);
+            w.WriteString("title", bio.Title);
+            w.WriteString("description", bio.Description);
+            w.WriteString("createdAt", bio.CreatedAt);
+            w.WriteStartArray("entries");
+            foreach (var e in bio.Entries.OrderBy(e => e.Position))
+            {
+                w.WriteStartObject();
+                w.WriteString("label", e.Label);
+                w.WriteString("url", e.Url);
+                w.WriteNumber("clicks", e.Clicks);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        else w.WriteNull("bioPage");
+
         w.WriteStartArray("links");
         var links = db.Links.IgnoreQueryFilters().AsNoTracking().Where(l => l.OwnerId == userId).OrderBy(l => l.Id);
         await foreach (var l in links.AsAsyncEnumerable().WithCancellation(ct))

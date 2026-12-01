@@ -20,6 +20,9 @@ public class ShortUrlBuilder(IConfiguration config, IHttpContextAccessor http)
 
     public string For(string code) => $"{BaseUrl}/{code}";
 
+    /// <summary>The public address of a link-in-bio page.</summary>
+    public string ForBio(string handle) => $"{BaseUrl}/b/{handle}";
+
     /// <summary>
     /// True if the URL points back at this shortener, which would create a redirect loop. Every hostname the app answers
     /// on counts: a custom domain doesn't stop the platform's own hostname (or the request's) from reaching it.

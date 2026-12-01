@@ -14,6 +14,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Click> Clicks => Set<Click>();
     public DbSet<LinkReport> LinkReports => Set<LinkReport>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<BioPage> BioPages => Set<BioPage>();
+    public DbSet<BioEntry> BioEntries => Set<BioEntry>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -49,6 +51,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         apiKey.Property(k => k.Name).HasMaxLength(ApiKey.MaxNameLength);
         apiKey.Property(k => k.KeyHash).HasMaxLength(64);
         apiKey.Property(k => k.Prefix).HasMaxLength(Ovi.Api.Security.PersonalApiKeys.PrefixLength);
+
+        var bio = modelBuilder.Entity<BioPage>();
+        bio.HasOne<User>().WithOne().HasForeignKey<BioPage>(b => b.UserId).OnDelete(DeleteBehavior.Cascade);
+        bio.HasIndex(b => b.UserId).IsUnique();
+        bio.HasIndex(b => b.Handle).IsUnique();
+        bio.Property(b => b.Handle).HasMaxLength(32);
+        bio.Property(b => b.Title).HasMaxLength(BioPage.MaxTitleLength);
+        bio.Property(b => b.Description).HasMaxLength(BioPage.MaxDescriptionLength);
+        bio.HasMany(b => b.Entries).WithOne().HasForeignKey(e => e.BioPageId).OnDelete(DeleteBehavior.Cascade);
+
+        var bioEntry = modelBuilder.Entity<BioEntry>();
+        bioEntry.HasIndex(e => new { e.BioPageId, e.Position });
+        bioEntry.Property(e => e.Label).HasMaxLength(BioPage.MaxLabelLength);
+        bioEntry.Property(e => e.Url).HasMaxLength(Ovi.Api.Links.LinkRules.MaxUrlLength);
 
         var click = modelBuilder.Entity<Click>();
         click.HasOne<Link>().WithMany().HasForeignKey(c => c.LinkId).OnDelete(DeleteBehavior.Cascade);

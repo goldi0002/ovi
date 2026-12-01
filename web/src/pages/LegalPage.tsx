@@ -73,6 +73,10 @@ const PRIVACY: Section[] = [
         show who you are. We never see your Google or GitHub password.
       </>,
       <>
+        <strong>Link-in-bio page.</strong> If you make one, we keep its address, title, description and the links on it, and how many times each link was followed
+        (a count, with nothing about who followed it). The page is public to anyone who has its address, and it is deleted with your account.
+      </>,
+      <>
         <strong>Clicks.</strong> Each time someone opens a short link we record the time, the website they came from, their device type and their browser. We do
         not store IP addresses or full user agent strings with clicks.
       </>,

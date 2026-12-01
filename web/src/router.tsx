@@ -19,6 +19,11 @@ export const PAGES = {
   apiDocs: "/url-shortener-api",
 } as const;
 
+/** The handle when the path is a link-in-bio page ("/b/ada"), else null. These aren't in PAGES: there is one per handle. */
+export function bioHandle(path: string): string | null {
+  return /^\/b\/([A-Za-z0-9_-]{3,32})$/.exec(path)?.[1] ?? null;
+}
+
 const NAVIGATE = "ovi:navigate";
 
 function subscribe(onChange: () => void) {

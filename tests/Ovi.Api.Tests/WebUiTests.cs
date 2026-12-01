@@ -68,6 +68,8 @@ public sealed class WebUiTests
     [DataRow("/links/analytics")]
     [DataRow("/links/qr-codes")]
     [DataRow("/profile")]
+    [DataRow("/b/ada")]
+    [DataRow("/b/Some_Handle-1")]
     public async Task Pages_under_links_serve_the_ui_without_being_indexed(string path)
     {
         using var factory = new OviApiFactory(webRoot: FakeBuiltUi());
@@ -77,6 +79,25 @@ public sealed class WebUiTests
         Assert.Contains("<div id=root>", await res.Content.ReadAsStringAsync());
         Assert.Contains("script-src 'self'", res.Headers.GetValues("Content-Security-Policy").Single());
         Assert.AreEqual("noindex, follow", res.Headers.GetValues("X-Robots-Tag").Single());
+    }
+
+    [TestMethod]
+    [DataRow("/b/ab")]
+    [DataRow("/b/has.dot")]
+    [DataRow("/b/")]
+    public async Task Only_a_handle_shaped_path_under_b_serves_the_ui(string path)
+    {
+        using var factory = new OviApiFactory(webRoot: FakeBuiltUi());
+        Assert.AreEqual(HttpStatusCode.NotFound, (await factory.CreateUnauthedClient().GetAsync(path)).StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Bio_pages_are_not_in_the_sitemap_or_the_indexable_pages()
+    {
+        using var factory = new OviApiFactory(webRoot: FakeBuiltUi());
+        var sitemap = await factory.CreateUnauthedClient().GetStringAsync("/sitemap.xml");
+        Assert.DoesNotContain("/b/", sitemap);
+        Assert.IsFalse(Ovi.Api.Infrastructure.WebUiSetup.PublicPages.Any(p => p.StartsWith("/b/")));
     }
 
     [TestMethod]
