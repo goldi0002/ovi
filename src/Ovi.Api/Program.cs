@@ -13,6 +13,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ShortUrlBuilder>();
+builder.Services.AddSingleton<Ovi.Api.Infrastructure.WebUiIndex>();
 builder.Services.AddSingleton<CodeSource>();
 builder.Services.AddSingleton<ClickRecorder>();
 builder.Services.AddSingleton<RedirectCache>();

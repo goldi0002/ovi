@@ -73,39 +73,9 @@ public static class WebUiSetup
             }
         });
 
-        IResult ServeIndex(HttpContext ctx, ShortUrlBuilder urls)
-        {
-            var headers = ctx.Response.Headers;
-            headers[HeaderNames.CacheControl] = "no-cache";
-            headers[HeaderNames.XContentTypeOptions] = "nosniff";
-            headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-            headers[HeaderNames.ContentSecurityPolicy] = ContentSecurityPolicy(urls);
-            // The home page, the guides and the two legal pages belong in a search index; the others are someone's own data.
-            var isHome = ctx.Request.Path.Equals("/", StringComparison.Ordinal);
-            if (!isHome && !PublicPages.Contains(ctx.Request.Path.Value!)) headers["X-Robots-Tag"] = "noindex, follow";
+        app.Services.GetRequiredService<WebUiIndex>().Html = indexHtml;
 
-            // The head's canonical link and og:url must be absolute, and the address differs per
-            // deployment, so they are added here rather than baked into the build.
-            var origin = Origin(ctx);
-            var html = indexHtml;
-            var extra = $"<meta property=\"og:image\" content=\"{origin}/og.png\"><meta property=\"og:image:width\" content=\"1200\">" +
-                        $"<meta property=\"og:image:height\" content=\"630\"><meta property=\"og:image:alt\" content=\"{OgImageAlt}\">" +
-                        $"<meta name=\"twitter:image\" content=\"{origin}/og.png\">";
-            if (GuidePages.TryGetValue(ctx.Request.Path.Value!, out var meta))
-            {
-                html = Retitle(html, meta);
-                var url = origin + ctx.Request.Path.Value;
-                extra += $"<link rel=\"canonical\" href=\"{url}\"><meta property=\"og:url\" content=\"{url}\">";
-            }
-            else if (isHome)
-            {
-                extra += $"<link rel=\"canonical\" href=\"{origin}/\"><meta property=\"og:url\" content=\"{origin}/\">";
-            }
-
-            html = html.Replace("</head>", extra + "</head>", StringComparison.OrdinalIgnoreCase);
-
-            return Results.Content(html, "text/html; charset=utf-8");
-        }
+        IResult ServeIndex(HttpContext ctx, ShortUrlBuilder urls) => RenderIndex(ctx, urls, indexHtml);
 
         // The UI's pages. Each path here must also be a reserved code (see CodeGenerator),
         // since these literal routes win over the short-code redirect route.
@@ -183,6 +153,46 @@ public static class WebUiSetup
                 </urlset>
                 """, "application/xml; charset=utf-8");
         }).ExcludeFromDescription();
+    }
+
+    /// <summary>
+    /// The UI's index.html with the security headers and per-request head tags. <paramref name="extraHead"/> is trusted
+    /// markup added to the head (never built from request data); <paramref name="status"/> and <paramref name="cacheControl"/>
+    /// let a caller serve the same page under another status, as the dead-link page does.
+    /// </summary>
+    internal static IResult RenderIndex(HttpContext ctx, ShortUrlBuilder urls, string indexHtml,
+        string? extraHead = null, int? status = null, string cacheControl = "no-cache")
+    {
+        var headers = ctx.Response.Headers;
+        headers[HeaderNames.CacheControl] = cacheControl;
+        headers[HeaderNames.XContentTypeOptions] = "nosniff";
+        headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        headers[HeaderNames.ContentSecurityPolicy] = ContentSecurityPolicy(urls);
+        // The home page, the guides and the two legal pages belong in a search index; the others are someone's own data.
+        var isHome = ctx.Request.Path.Equals("/", StringComparison.Ordinal);
+        if (!isHome && !PublicPages.Contains(ctx.Request.Path.Value!)) headers["X-Robots-Tag"] = "noindex, follow";
+
+        // The head's canonical link and og:url must be absolute, and the address differs per
+        // deployment, so they are added here rather than baked into the build.
+        var origin = Origin(ctx);
+        var html = indexHtml;
+        var extra = $"<meta property=\"og:image\" content=\"{origin}/og.png\"><meta property=\"og:image:width\" content=\"1200\">" +
+                    $"<meta property=\"og:image:height\" content=\"630\"><meta property=\"og:image:alt\" content=\"{OgImageAlt}\">" +
+                    $"<meta name=\"twitter:image\" content=\"{origin}/og.png\">";
+        if (GuidePages.TryGetValue(ctx.Request.Path.Value!, out var meta))
+        {
+            html = Retitle(html, meta);
+            var url = origin + ctx.Request.Path.Value;
+            extra += $"<link rel=\"canonical\" href=\"{url}\"><meta property=\"og:url\" content=\"{url}\">";
+        }
+        else if (isHome)
+        {
+            extra += $"<link rel=\"canonical\" href=\"{origin}/\"><meta property=\"og:url\" content=\"{origin}/\">";
+        }
+
+        html = html.Replace("</head>", extra + extraHead + "</head>", StringComparison.OrdinalIgnoreCase);
+
+        return Results.Text(html, "text/html; charset=utf-8", System.Text.Encoding.UTF8, status);
     }
 
     private const string OgImageAlt = "Ovi: short links with QR codes and click stats that don't track people";

@@ -12,6 +12,7 @@ import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { BioPublicPage } from "./pages/BioPublicPage";
 import { ApiDocsPage, BitlyAlternativePage, QrCodeGeneratorPage, SelfHostPage, UtmBuilderPage } from "./pages/GuidePages";
 import { HomePage } from "./pages/HomePage";
+import { LinkUnavailablePage, readLinkState } from "./pages/LinkUnavailablePage";
 import { LinksPage } from "./pages/LinksPage";
 import { QrCodesPage } from "./pages/QrCodesPage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
@@ -33,6 +34,9 @@ function takeLoginFlag(): string | null {
 }
 
 export function App() {
+  // The server marks a dead short link in the page head; that replaces the routed app, whatever the path.
+  const linkState = readLinkState();
+  if (linkState) return <LinkUnavailablePage state={linkState} />;
   return (
     <ToastProvider>
       <ConfirmProvider>

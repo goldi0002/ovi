@@ -80,12 +80,14 @@ public static class BioEndpoints
         app.MapGet("/b/{handle}/{id:int}", async (string handle, int id, HttpRequest request, AppDbContext db, IConfiguration config,
             ClickRecorder recorder, ILogger<BioPage> log) =>
         {
-            if (!CodeGenerator.IsValidCode(handle)) return Results.NotFound();
+            var http = request.HttpContext;
+            if (!CodeGenerator.IsValidCode(handle)) return DeadLinkPage.Respond(http, DeadLinkState.NotFound, Results.NotFound());
             var page = await FindPublicAsync(db, handle);
             var entry = page?.Entries.FirstOrDefault(e => e.Id == id);
-            if (entry is null) return Results.NotFound();
+            if (entry is null) return DeadLinkPage.Respond(http, DeadLinkState.NotFound, Results.NotFound());
             if (LinkRules.IsBlockedUrl(entry.Url, config))
-                return Results.Problem(statusCode: StatusCodes.Status410Gone, title: "This link has been disabled.");
+                return DeadLinkPage.Respond(http, DeadLinkState.Disabled,
+                    Results.Problem(statusCode: StatusCodes.Status410Gone, title: "This link has been disabled."));
 
             var (device, _) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
             // Entry ids share the recorder with link ids, so they go in as negative numbers (link ids are never negative).
