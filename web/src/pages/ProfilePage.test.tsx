@@ -31,7 +31,7 @@ describe("Profile page", () => {
     expect(main.getByText("Active links").closest("div")).toHaveTextContent("2");
     expect(main.getByText("Total clicks").closest("div")).toHaveTextContent("8");
     expect(main.getByText("Member since")).toBeInTheDocument();
-    expect(document.title).toBe("Profile · Ovi");
+    await waitFor(() => expect(document.title).toBe("Profile · Ovi"));
   });
 
   it("marks an admin account", async () => {
