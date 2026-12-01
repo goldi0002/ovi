@@ -158,7 +158,8 @@ describe("Public link-in-bio page", () => {
     expect(links[0]).toHaveTextContent("blog.example.com");
     expect(links[0]).not.toHaveTextContent("https://");
     expect(links[0]).toHaveAttribute("rel", "nofollow noopener");
-    expect(document.title).toBe("Ada Lovelace · Ovi");
+    // The title is set in an effect after the page renders, so wait for it rather than assume it is there yet.
+    await waitFor(() => expect(document.title).toBe("Ada Lovelace · Ovi"));
   });
 
   it("says so when there is no such page", async () => {
