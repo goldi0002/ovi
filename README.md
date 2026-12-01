@@ -54,14 +54,14 @@ Two short tours with no sound, on a phone-sized and a desktop-sized screen, in l
 
 ## Why Ovi
 
-Ovi is for people who want a short-link service they can run in a couple of minutes, with stats that don't follow visitors around. How it compares with the usual self-hosted choices, going by their public documentation (check them for the details that matter to you):
+Ovi is for people who want a short-link service they can run in a couple of minutes, with stats that don't follow visitors around. How it compares with the usual self-hosted choices, going by their public documentation as checked on 1 December 2026 (check them for the details that matter to you):
 
-| | **Ovi** | [Shlink](https://shlink.io) | [YOURLS](https://yourls.org) | [Dub](https://dub.co) |
+| | **Ovi** | [Shlink](https://getshlink.org) | [YOURLS](https://yourls.org) | [Dub](https://dub.co) |
 |---|---|---|---|---|
-| Runs as | One container plus Postgres | A server, with a separate web client or its own UI | A PHP app on a web server | A larger stack of separate services |
-| Web UI included | Yes, in the same container | Separate project | Yes | Yes |
-| QR code for every link | Yes, built in | Yes | Via plugin | Yes |
-| Click stats that never store IP addresses or full user agents | Yes, by design | Stores an anonymized IP by default; IP tracking can be switched off ([docs](https://shlink.io/documentation/tracking-visits)) | Stores the IP address and user agent of each click in its log table ([plugin source](https://github.com/YOURLS/dont-log-bots)) | See its docs |
+| Runs as | One container plus Postgres | A PHP server (Docker image or dist file) plus a database ([docs](https://getshlink.org/documentation/install-docker-image/)) | A PHP 8.1+ app on Apache with MySQL ([docs](https://yourls.org/docs/)) | A Next.js app plus Tinybird (ClickHouse), Upstash Redis and a MySQL database such as PlanetScale ([self-hosting guide](https://dub.co/docs/self-hosting/guide)) |
+| Web UI included | Yes, in the same container | Separate web client, hosted or self-hosted ([repo](https://github.com/shlinkio/shlink-web-client)) | Yes, an admin interface ([repo](https://github.com/YOURLS/YOURLS)) | Yes, a dashboard ([docs](https://dub.co/docs/introduction)) |
+| QR code for every link | Yes, built in | Yes ([docs](https://getshlink.org/documentation/some-features/)) | Via plugin ([example plugin](https://yourls.org/docs/development/examples/qrcode)) | Yes ([help](https://dub.co/help/article/custom-qr-codes)) |
+| Click stats that never store IP addresses or full user agents | Yes, by design | Stores an anonymized IP by default; this can be changed ([docs](https://getshlink.org/documentation/tracking-visits/)) | Stores the IP address and user agent of each click in its log table ([schema](https://github.com/YOURLS/YOURLS/blob/master/includes/functions-install.php)) | Its hosted service collects the visitor's IP address, except for visitors in the EU ([privacy policy](https://dub.co/privacy)) |
 | Licence | AGPL-3.0 | MIT | MIT | AGPL-3.0 core, with a commercial `/ee` part ([repo](https://github.com/dubinc/dub)) |
 
 Choose Shlink if you want a mature, API-first service with many integrations, YOURLS for its plugin ecosystem, and Dub for a full link-management product. Choose Ovi if you want something small, with a UI and QR codes out of the box, and privacy-respecting stats from the first click. If something in the table is out of date, [open an issue](https://github.com/goldi0002/ovi/issues).
