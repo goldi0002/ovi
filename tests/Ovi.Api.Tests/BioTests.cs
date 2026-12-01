@@ -19,6 +19,8 @@ public sealed class BioTests : IDisposable
         ["Clicks:DedupeSeconds"] = "0",
         ["Links:BlockedHosts"] = "banned.example",
         ["SafeBrowsing:ApiKey"] = "sb-test-key",
+        ["Links:ReservedBioHandles"] = "acme-corp",
+        ["RateLimits:CreatePerMinute"] = "25",
     });
 
     public void Dispose() => _factory.Dispose();
@@ -352,5 +354,63 @@ public sealed class BioTests : IDisposable
         var bob = await _factory.CreateUserClientAsync("bob");
         using var empty = JsonDocument.Parse(await (await bob.GetAsync("/api/profile/export")).Content.ReadAsStringAsync());
         Assert.AreEqual(JsonValueKind.Null, empty.RootElement.GetProperty("bioPage").ValueKind);
+    }
+
+    // ---- Review fixes ----
+
+    [TestMethod]
+    [DataRow("ovi")]
+    [DataRow("Support")]
+    [DataRow("paypal")]
+    [DataRow("admin")]
+    [DataRow("privacy")]
+    [DataRow("acme-corp")]
+    public async Task Reserved_and_lookalike_handles_are_refused(string handle)
+    {
+        var ada = await _factory.CreateUserClientAsync("ada");
+        var errors = await ErrorsAsync(await ada.PutAsJsonAsync("/api/bio", Page(handle)));
+        Assert.IsTrue(errors.ContainsKey("handle"));
+        Assert.AreEqual(0, await InDb(db => db.BioPages.CountAsync()));
+    }
+
+    [TestMethod]
+    public async Task Each_new_destination_costs_a_permit_so_a_big_page_cannot_flood_lookups()
+    {
+        var ada = await _factory.CreateUserClientAsync("ada");
+        List<BioEntryRequest> Twenty(string host) => [.. Enumerable.Range(0, 20).Select(i => new BioEntryRequest(null, $"L{i}", $"https://{host}.example.com/{i}"))];
+
+        // 20 new destinations use 20 of the 25 permits a minute.
+        await SaveAsync(ada, new SaveBioRequest("ada", "Ada", null, Twenty("one")));
+        var calls = _factory.SafeBrowsing.Calls.Count;
+        var res = await ada.PutAsJsonAsync("/api/bio", new SaveBioRequest("ada", "Ada", null, Twenty("two")));
+        Assert.AreEqual(HttpStatusCode.TooManyRequests, res.StatusCode);
+        Assert.AreEqual(calls, _factory.SafeBrowsing.Calls.Count, "nothing is looked up when the budget is refused");
+        Assert.AreEqual("https://one.example.com/0", (await InDb(db => db.BioEntries.OrderBy(e => e.Position).FirstAsync())).Url);
+    }
+
+    [TestMethod]
+    public async Task A_null_entry_is_a_validation_error_not_a_crash()
+    {
+        var ada = await _factory.CreateUserClientAsync("ada");
+        var res = await ada.PutAsync("/api/bio", new StringContent("""{"handle":"ada","title":"Ada","entries":[null]}""", System.Text.Encoding.UTF8, "application/json"));
+        var errors = await ErrorsAsync(res);
+        Assert.IsTrue(errors.ContainsKey("entries[0]"));
+    }
+
+    [TestMethod]
+    public async Task Overlong_or_odd_handles_are_not_found_without_touching_the_database()
+    {
+        var visitor = _factory.CreateUnauthedClient();
+        Assert.AreEqual(HttpStatusCode.NotFound, (await visitor.GetAsync("/api/bio/" + new string('a', 500))).StatusCode);
+        Assert.AreEqual(HttpStatusCode.NotFound, (await visitor.GetAsync("/b/" + new string('a', 500) + "/1")).StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Two_first_saves_at_once_leave_one_page_and_a_clear_conflict()
+    {
+        var ada = await _factory.CreateUserClientAsync("ada");
+        var results = await Task.WhenAll(ada.PutAsJsonAsync("/api/bio", Page("one-page")), ada.PutAsJsonAsync("/api/bio", Page("two-page")));
+        Assert.AreEqual(1, await InDb(db => db.BioPages.CountAsync()));
+        Assert.IsTrue(results.All(r => r.StatusCode is HttpStatusCode.OK or HttpStatusCode.Conflict), string.Join(",", results.Select(r => r.StatusCode)));
     }
 }

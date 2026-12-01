@@ -64,6 +64,7 @@ public static class BioEndpoints
         // ---- Visitors ----
         app.MapGet("/api/bio/{handle}", async (string handle, AppDbContext db) =>
         {
+            if (!CodeGenerator.IsValidCode(handle)) return Results.NotFound();
             var page = await FindPublicAsync(db, handle);
             return page is null
                 ? Results.NotFound()
@@ -79,6 +80,7 @@ public static class BioEndpoints
         app.MapGet("/b/{handle}/{id:int}", async (string handle, int id, HttpRequest request, AppDbContext db, IConfiguration config,
             ClickRecorder recorder, ILogger<BioPage> log) =>
         {
+            if (!CodeGenerator.IsValidCode(handle)) return Results.NotFound();
             var page = await FindPublicAsync(db, handle);
             var entry = page?.Entries.FirstOrDefault(e => e.Id == id);
             if (entry is null) return Results.NotFound();
@@ -108,7 +110,7 @@ public static class BioEndpoints
     }
 
     private static async Task<IResult> SavePage(SaveBioRequest? request, HttpContext http, AppDbContext db, ShortUrlBuilder urls,
-        IConfiguration config, IUrlThreatCheck threats, TimeProvider time, RedirectCache cache)
+        IConfiguration config, IUrlThreatCheck threats, CreateBudget budget, TimeProvider time)
     {
         if (Refuse(http) is { } refusal) return refusal;
         if (request is null)
@@ -119,6 +121,8 @@ public static class BioEndpoints
         var handle = request.Handle?.Trim().ToLowerInvariant() ?? "";
         if (!CodeGenerator.IsValidCode(handle))
             errors["handle"] = ["The handle must be 3 to 32 letters, digits, - or _."];
+        else if (IsReservedHandle(handle, config))
+            errors["handle"] = ["That handle is reserved. Choose another."];
 
         var title = request.Title?.Trim() ?? "";
         if (title.Length == 0 || title.Length > BioPage.MaxTitleLength || title.Any(IsHidden))
@@ -137,6 +141,11 @@ public static class BioEndpoints
             var seenIds = new HashSet<int>();
             for (var i = 0; i < entries.Count; i++)
             {
+                if (entries[i] is null)
+                {
+                    errors[$"entries[{i}]"] = ["Each link needs a label and an address."];
+                    continue;
+                }
                 var label = entries[i].Label?.Trim() ?? "";
                 if (label.Length == 0 || label.Length > BioPage.MaxLabelLength || label.Any(IsHidden))
                     errors[$"entries[{i}].label"] = [$"Give the link a label of 1 to {BioPage.MaxLabelLength} characters."];
@@ -157,6 +166,9 @@ public static class BioEndpoints
         var changed = Enumerable.Range(0, entries.Count)
             .Where(i => entries[i].Id is not { } id || page!.Entries.First(x => x.Id == id).Url != uris[i]!.AbsoluteUri)
             .Select(i => uris[i]!.AbsoluteUri).Distinct().ToList();
+        // The route took one permit. Each further new destination costs one more (and a Safe Browsing lookup), like bulk links.
+        if (changed.Count > 1 && !budget.TryAcquire(http, changed.Count - 1, out var retryAfter))
+            return CreateBudget.TooMany(http, retryAfter);
         var flagged = await threats.FindUnsafeAsync(changed, http.RequestAborted);
         if (flagged.Count > 0)
         {
@@ -206,12 +218,32 @@ public static class BioEndpoints
         {
             await db.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg)
         {
-            return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: $"The handle \"{handle}\" is taken. Choose another.");
+            // The account's own page is unique too: a second first-time save from another window lost the race.
+            return pg.ConstraintName?.Contains("UserId", StringComparison.Ordinal) == true
+                ? Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Your page was just made in another window. Reload and edit it.")
+                : Results.Problem(statusCode: StatusCodes.Status409Conflict, title: $"The handle \"{handle}\" is taken. Choose another.");
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "The page changed in another window. Reload it and try again.");
         }
         return Results.Ok(ToOwnerResponse(page, urls));
     }
+
+    /// <summary>Names that would pass for Ovi itself or a well-known service on a trusted domain, plus any in <c>Links:ReservedBioHandles</c> (comma-separated).</summary>
+    private static readonly HashSet<string> ReservedHandles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ovi", "getovi", "official", "support", "help", "security", "staff", "team", "login", "signin", "signup", "account", "billing",
+        "root", "system", "moderator", "abuse", "contact", "paypal", "google", "github", "apple", "microsoft", "amazon", "facebook", "instagram",
+        "twitter", "youtube", "bank", "verify",
+    };
+
+    private static bool IsReservedHandle(string handle, IConfiguration config) =>
+        ReservedHandles.Contains(handle) || !CodeGenerator.IsValidCustomCode(handle) ||
+        (config["Links:ReservedBioHandles"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Contains(handle, StringComparer.OrdinalIgnoreCase);
 
     private static async Task<BioPage?> FindPublicAsync(AppDbContext db, string handle)
     {
