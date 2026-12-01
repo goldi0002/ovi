@@ -7,7 +7,7 @@
     <title>Ovi — Short links with QR codes and click stats</title>
     <meta
       name="description"
-      content="Paste a URL and get a short link with a QR code in a second — no account needed. Sign in to keep links, choose custom codes and see click stats."
+      content="Free, open-source URL shortener with QR codes and click stats that store no IP addresses. Use it hosted with no account, or self-host it with Docker."
     />
     <!-- The canonical link and og:url need the site's own address; the server adds them (WebUiSetup). -->
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
@@ -34,14 +34,14 @@
     <meta property="og:title" content="Ovi — Short links with QR codes and click stats" />
     <meta
       property="og:description"
-      content="Paste a URL and get a short link with a QR code in a second — no account needed. Sign in to keep links, choose custom codes and see click stats."
+      content="Free, open-source URL shortener with QR codes and click stats that store no IP addresses. Use it hosted with no account, or self-host it with Docker."
     />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Ovi — Short links with QR codes and click stats" />
     <meta
       name="twitter:description"
-      content="Paste a URL and get a short link with a QR code in a second — no account needed. Sign in to keep links, choose custom codes and see click stats."
+      content="Free, open-source URL shortener with QR codes and click stats that store no IP addresses. Use it hosted with no account, or self-host it with Docker."
     />
 
     <!-- Structured data, for search engines and answer engines. The FAQ mirrors the questions on the page. -->
@@ -54,14 +54,14 @@
             "@id": "#website",
             "name": "Ovi",
             "alternateName": "Ovi URL shortener",
-            "description": "A fast URL shortener with QR codes, custom codes and click stats.",
+            "description": "A free, open-source (AGPL-3.0) URL shortener with QR codes, custom codes and click stats that store no IP addresses. Use it hosted, or self-host it with Docker.",
             "inLanguage": "en"
           },
           {
             "@type": "WebApplication",
             "@id": "#app",
             "name": "Ovi",
-            "description": "Shorten a long URL and get a short link with a QR code, then follow the clicks. Works without an account; sign in with Google or GitHub to keep links, choose custom codes and see stats.",
+            "description": "Shorten a long URL and get a short link with a QR code, then follow the clicks. Free and open source (AGPL-3.0): works hosted without an account, or run your own copy with Docker Compose. Click stats store no IP addresses.",
             "applicationCategory": "UtilityApplication",
             "operatingSystem": "Any modern web browser",
             "browserRequirements": "Requires JavaScript",
@@ -71,7 +71,10 @@
               "A QR code for every link",
               "Custom short codes",
               "Expiry dates",
-              "Click stats by day, referrer, device and browser"
+              "Click stats by day, referrer, device and browser, with no IP addresses stored",
+              "Link-in-bio pages",
+              "Personal API keys",
+              "Open source (AGPL-3.0) and self-hostable with Docker Compose"
             ],
             "isPartOf": { "@id": "#website" }
           },
@@ -122,6 +125,14 @@
               },
               {
                 "@type": "Question",
+                "name": "Can I run Ovi myself?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Ovi is one container plus a database, so Docker Compose runs it in a couple of minutes on a server or a Raspberry Pi. The steps are at getovi.link/self-host."
+                }
+              },
+              {
+                "@type": "Question",
                 "name": "Is Ovi open source?",
                 "acceptedAnswer": {
                   "@type": "Answer",
@@ -138,14 +149,22 @@
     <div id="root"></div>
     <!-- What a reader without JavaScript (or a crawler that does not run it) still gets. -->
     <noscript>
-      <h1>Ovi — short links with QR codes and click stats</h1>
+      <h1>Ovi — free, open-source short links with QR codes and click stats</h1>
       <p>
         Ovi turns a long URL into a short link and a QR code. Paste a URL on the home page and press Shorten URL; no
-        account is needed.
+        account is needed. Click stats store only the time, the referring site, a device type and a browser type: no IP
+        addresses and no full user agents.
+      </p>
+      <p>
+        Ovi is open source (AGPL-3.0) and you can run your own copy: one Docker container plus a database, started
+        with Docker Compose. See <a href="/self-host">how to self-host Ovi</a> and the
+        <a href="https://github.com/goldi0002/ovi">source code</a>.
       </p>
       <p>
         Links made without an account expire after 30 days. Sign in with Google or GitHub to keep your links, choose
-        your own short code and see click stats.
+        your own short code, make a link-in-bio page, use a personal API key and see click stats. More:
+        <a href="/qr-code-generator">QR code generator</a>, <a href="/utm-link-builder">UTM link builder</a>,
+        <a href="/bitly-alternative">a Bitly alternative</a> and <a href="/url-shortener-api">the API</a>.
       </p>
       <p>The interface needs JavaScript.</p>
     </noscript>
