@@ -116,9 +116,10 @@ public static class LinkEndpoints
                 if (link is null) cache.Remove(code);
                 else if (!ReferenceEquals(link, cached?.Link)) cache.Set(code, link, ownerBlocked);
             }
-            if (link is null) return Results.NotFound();
-            if (link.IsExpired(now)) return Expired();
-            if (ownerBlocked || LinkRules.IsBlockedUrl(link.Url, config)) return Disabled();
+            if (link is null) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.NotFound, Results.NotFound());
+            if (link.IsExpired(now)) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Expired, Expired());
+            if (ownerBlocked || LinkRules.IsBlockedUrl(link.Url, config))
+                return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Disabled, Disabled());
 
             var (device, browser) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
             if (recorder.ShouldRecord(ClientKey.For(request.HttpContext.Connection.RemoteIpAddress), link.Id, device))

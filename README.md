@@ -312,7 +312,7 @@ Redirects and QR codes are public.
 | `PUT` | `/api/bio` | session | Make or replace your page. Body: `{ "handle", "title", "description", "entries": [{ "id"?, "label", "url" }] }` (3-32 character handle, up to 20 entries; destinations follow the same rules as short links, including the blocklist and Safe Browsing). An entry with its `id` keeps its click count unless its URL changed. 400 for bad input, 409 if the handle is taken |
 | `DELETE` | `/api/bio` | session | Delete your page. 204, or 404 if you have none |
 | `GET` | `/api/bio/{handle}` | none | A page as visitors see it: title, description and each entry's label, id and site (never the destination). 404 if there is none or its owner is suspended |
-| `GET` | `/b/{handle}/{id}` | none | Follow an entry: counts the click and redirects (302). 404 for an unknown entry, 410 if its site was blocked |
+| `GET` | `/b/{handle}/{id}` | none | Follow an entry: counts the click and redirects (302). 404 for an unknown entry, 410 if its site was blocked (browsers get the same friendly page) |
 | `GET` | `/api/profile` | session, key | Your name, email, provider, link totals and dates. 404 for the server's admin API key, which has no account |
 | `GET` | `/api/profile/export` | session | Download everything tied to your account as one JSON file: account, API key names and prefixes (never keys), every link (deleted ones carry `deletedAt`) and each click's time, referrer, device and browser. A key can't call it: 403 |
 | `DELETE` | `/api/profile` | session | Delete your account. Body: `{ "confirm": "delete" }` (400 without it). Removes the account, API keys and clicks, erases each link's destination and keeps the short codes reserved as deleted links, ends every session. 204 |
@@ -332,7 +332,7 @@ Redirects and QR codes are public.
 | `GET` | `/api/session` | anyone | Who's signed in, which sign-in providers are on, and how long anonymous links last |
 | `POST` | `/api/logout` | user | End every session for the account, on every device (a copied cookie stops working) |
 | `GET` | `/auth/login/{google\|github}?returnUrl=/links` | public | Start signing in; comes back to `returnUrl` (a path on this site only) |
-| `GET` | `/{code}` | public | 302 redirect and count the click. 404 if unknown, 410 Gone if expired or disabled (a blocked site or a suspended owner) |
+| `GET` | `/{code}` | public | 302 redirect and count the click. 404 if unknown, 410 Gone if expired or disabled (a blocked site or a suspended owner). A browser (`Accept: text/html`) gets a friendly page with the same status; API clients get JSON |
 | `GET` | `/{code}/qr` | public | PNG QR code for the short URL (404 if unknown, 410 if expired or disabled) |
 | `GET` | `/health` | public | Health check, including the database connection (503 if the database is unavailable) |
 | `GET` | `/health/live` | public | Liveness check that doesn't touch the database (used by keep-alive) |
