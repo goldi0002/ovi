@@ -4,7 +4,8 @@ Every behaviour change comes with tests, and a test is never skipped, deleted or
 
 | Suite | Tools | Size | Run it |
 |---|---|---|---|
-| Backend (`tests/Ovi.Api.Tests`) | MSTest, `WebApplicationFactory`, Testcontainers (real Postgres) | 599 tests | `dotnet test` |
+| Backend (`tests/Ovi.Api.Tests`) | MSTest, `WebApplicationFactory`, Testcontainers (real Postgres) | 612 tests (13 of them run the CLI against the real API) | `dotnet test` |
+| Command line (`tests/Ovi.Cli.Tests`) | MSTest with a fake HTTP server, no Docker | 92 tests | `dotnet test tests/Ovi.Cli.Tests` |
 | Web UI (`web/src/**/*.test.tsx`) | Vitest, Testing Library, jsdom | 301 tests in 28 files | `cd web && npm test` |
 
 ## Backend

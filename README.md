@@ -56,6 +56,7 @@ Ovi is then on http://localhost:8080. Sign in as the admin with **Sign in → Ad
 | [Deploy to Render](https://goldi0002.github.io/ovi/render/) | A free-plan blueprint with Neon Postgres |
 | [Using Ovi](https://goldi0002.github.io/ovi/using-ovi/) | The web app, page by page |
 | [Configuration](https://goldi0002.github.io/ovi/configuration/) | Every setting, sign-in, admins, abuse protection |
+| [Command-line tool](https://goldi0002.github.io/ovi/cli/) | `ovi shorten`, `list` and `delete` from a terminal |
 | [API reference](https://goldi0002.github.io/ovi/api/) | Every route, rules and limits, examples |
 | [Development](https://goldi0002.github.io/ovi/development/) | Run locally, tests, CI, releases |
 | [Changelog](https://goldi0002.github.io/ovi/CHANGELOG/) | What changed, newest first |
