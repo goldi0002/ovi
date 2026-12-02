@@ -36,7 +36,7 @@ public static class Config
         }
         try
         {
-            return JsonSerializer.Deserialize<StoredConfig>(File.ReadAllText(ctx.ConfigPath)) ?? new StoredConfig(null, null);
+            return JsonSerializer.Deserialize(File.ReadAllText(ctx.ConfigPath), CliJson.Default.StoredConfig) ?? new StoredConfig(null, null);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -61,7 +61,7 @@ public static class Config
             var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
             if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
             using (var stream = new FileStream(temp, options))
-                JsonSerializer.Serialize(stream, config, new JsonSerializerOptions { WriteIndented = true });
+                JsonSerializer.Serialize(stream, config, CliJson.Indented.StoredConfig);
             File.Move(temp, path, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

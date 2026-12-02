@@ -160,6 +160,7 @@ public sealed class SessionTests
 
     [TestMethod]
     [OSCondition(OperatingSystems.Linux | OperatingSystems.OSX)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task The_config_file_and_its_folder_are_private_to_the_owner()
     {
         using var h = new Harness { Input = $"{Harness.Key}\n" };
@@ -173,6 +174,7 @@ public sealed class SessionTests
 
     [TestMethod]
     [OSCondition(OperatingSystems.Linux | OperatingSystems.OSX)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task Logging_in_again_tightens_a_file_that_was_too_open()
     {
         using var h = new Harness { Input = $"{Harness.Key}\n" };
@@ -188,6 +190,7 @@ public sealed class SessionTests
 
     [TestMethod]
     [OSCondition(OperatingSystems.Linux | OperatingSystems.OSX)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task A_config_file_other_users_can_read_gets_a_warning_but_still_works()
     {
         using var h = new Harness();

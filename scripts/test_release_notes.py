@@ -60,6 +60,11 @@ class NotesTests(unittest.TestCase):
         self.assertIn("docker pull ghcr.io/goldi0002/ovi:1.1.0", text)
         self.assertIn("`ghcr.io/goldi0002/ovi:1` tag", text)
 
+    def test_says_how_to_verify_the_command_line_downloads(self):
+        text = release_notes.notes(CHANGELOG, "1.1.0")
+        self.assertIn("sha256sum --check --ignore-missing SHA256SUMS", text)
+        self.assertIn("https://goldi0002.github.io/ovi/cli/", text)
+
 
 class MainTests(unittest.TestCase):
     def test_rejects_a_bad_version(self):
