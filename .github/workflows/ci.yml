@@ -102,6 +102,60 @@ jobs:
           node ../scripts/check-npm-licenses.mjs package-lock.json
           node ../scripts/check-npm-audit.mjs
 
+  # Builds the command-line tool for every platform on every change, so a broken publish fails in the pull request
+  # and not on release day. Holds no write permission; the release job below attaches the files.
+  cli:
+    name: CLI (${{ matrix.rid }})
+    needs: [test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64, asset: ovi-linux-x64 }
+          - { rid: linux-arm64, asset: ovi-linux-arm64 }
+          - { rid: osx-x64, asset: ovi-osx-x64 }
+          - { rid: osx-arm64, asset: ovi-osx-arm64 }
+          - { rid: win-x64, asset: ovi-win-x64.exe }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/*.csproj"
+
+      - name: Publish (self-contained, single file, trimmed)
+        run: |
+          set -euo pipefail
+          version=0.0.0-ci
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME#v}"; fi
+          dotnet publish cli/Ovi.Cli -c Release -r "${{ matrix.rid }}" -p:Version="$version" -o publish
+          exe=publish/ovi; if [[ "${{ matrix.rid }}" == win-* ]]; then exe=publish/ovi.exe; fi
+          mkdir -p dist && cp "$exe" "dist/${{ matrix.asset }}"
+          ls -l dist
+
+      # Only the binary for this runner can run here; the others are checked by their own publish.
+      - name: Run the linux-x64 binary
+        if: matrix.rid == 'linux-x64'
+        run: |
+          set -euo pipefail
+          chmod +x dist/ovi-linux-x64
+          dist/ovi-linux-x64 --version
+          dist/ovi-linux-x64 --help | grep -q "ovi shorten"
+          # No server and no key: the documented exit code 3, never a crash.
+          code=0; OVI_URL= OVI_API_KEY= XDG_CONFIG_HOME="$RUNNER_TEMP/none" dist/ovi-linux-x64 list || code=$?
+          test "$code" = 3
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ovi-cli-${{ matrix.rid }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+          retention-days: 7
+
   # Builds the image for every change and smoke-tests it, but holds no push permission.
   docker:
     name: Docker image
@@ -247,14 +301,33 @@ jobs:
 
   release:
     name: GitHub Release
-    needs: [publish]
+    needs: [publish, cli]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The gh CLI on the runner fetches this run's artifacts with the job's own token: no extra Action to trust.
+      - name: Download the command-line builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'ovi-cli-*' --dir downloaded
+          mkdir cli-assets
+          find downloaded -type f -exec mv -t cli-assets {} +
+
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          cd cli-assets
+          test "$(ls | wc -l)" = 5
+          sha256sum ovi-* > SHA256SUMS
+          cat SHA256SUMS
 
       - name: Create the release
         env:
@@ -270,3 +343,5 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "Ovi $GITHUB_REF_NAME" --notes-file notes.md "${prerelease[@]}"
           fi
+          # The command-line tool, built and checked by the cli jobs. Re-running the release replaces the files.
+          gh release upload "$GITHUB_REF_NAME" cli-assets/* --clobber

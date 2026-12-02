@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 IMAGE = "ghcr.io/goldi0002/ovi"
+DOCS = "https://goldi0002.github.io/ovi/"
 
 
 def section(changelog: str, version: str) -> str:
@@ -36,6 +37,12 @@ def notes(changelog: str, version: str) -> str:
         + f"```bash\ndocker pull {IMAGE}:{version}\n```\n\n"
         + f"With Docker Compose, the `{IMAGE}:{major}` tag in `docker-compose.yml` gets every {major}.x release: "
         + "`docker compose pull && docker compose up -d`.\n"
+        + "\n## Command-line tool\n\n"
+        + "`ovi` for Linux, macOS and Windows is attached below, with a `SHA256SUMS` file. "
+        + "To check a download, put it in the same folder as `SHA256SUMS` and run:\n\n"
+        + "```bash\nsha256sum --check --ignore-missing SHA256SUMS\n```\n\n"
+        + "On macOS use `shasum -a 256 --check --ignore-missing SHA256SUMS`. "
+        + f"Setup and commands are in the [documentation]({DOCS}cli/).\n"
     )
 
 

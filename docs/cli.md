@@ -6,16 +6,32 @@ It needs a [personal API key](api/keys.md#personal-api-keys) (make one on your p
 
 ## Install
 
-Download the file for your system from the [latest release](https://github.com/goldi0002/ovi/releases/latest), check it against `SHA256SUMS`, make it executable and put it on your `PATH`:
+Each [release](https://github.com/goldi0002/ovi/releases/latest) has one file per system, built by CI, and a `SHA256SUMS` file:
+
+| System | File |
+|---|---|
+| Linux, Intel or AMD | `ovi-linux-x64` |
+| Linux, ARM (Raspberry Pi, ARM servers) | `ovi-linux-arm64` |
+| macOS, Intel | `ovi-osx-x64` |
+| macOS, Apple silicon | `ovi-osx-arm64` |
+| Windows | `ovi-win-x64.exe` |
+
+Download the file and `SHA256SUMS` into one folder, check the file, make it executable and put it on your `PATH`:
 
 ```bash
-sha256sum --check --ignore-missing SHA256SUMS
-chmod +x ovi-linux-x64 && sudo mv ovi-linux-x64 /usr/local/bin/ovi
+sha256sum --check --ignore-missing SHA256SUMS      # macOS: shasum -a 256 --check --ignore-missing SHA256SUMS
+chmod +x ovi-linux-x64
+sudo mv ovi-linux-x64 /usr/local/bin/ovi
+ovi --version
 ```
 
-The macOS files aren't signed. If macOS refuses to open one, run `xattr -d com.apple.quarantine ./ovi-osx-arm64` once. On Windows, the file is `ovi.exe`.
+On Windows, rename the file to `ovi.exe` if you like and put its folder on your `PATH`.
 
-To build it yourself: `dotnet publish cli/Ovi.Cli -c Release -r linux-x64`.
+The macOS files aren't signed. If macOS refuses to open one, run `xattr -d com.apple.quarantine ./ovi-osx-arm64` once.
+
+Each file is a single, self-contained program of about 14 MB. It doesn't need .NET installed, and it makes no network call except to your Ovi server.
+
+To build it yourself, with the .NET 10 SDK: `dotnet publish cli/Ovi.Cli -r linux-x64` (use the right runtime for your system, such as `osx-arm64` or `win-x64`). The file is in `cli/Ovi.Cli/bin/Release/net10.0/<runtime>/publish/`.
 
 ## Sign in once
 

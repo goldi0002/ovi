@@ -7,7 +7,8 @@
 3. Fails if the EF model has changed without a migration.
 4. Type-checks, tests and builds the web UI, checks npm licenses, and fails on high or critical npm advisories (`scripts/check-npm-audit.mjs`, which prints any advisory it accepts because it has no fix and can't reach shipped code).
 5. Builds the Docker image for every change and smoke-tests it through `docker-compose.yml`. It also builds the ARM64 image and runs it under emulation against the same database.
-6. Pushes the image to GitHub Container Registry for amd64 and ARM64, only from `main` and version tags, and only after the smoke tests pass. The build and smoke-test jobs never hold push permission. Actions are pinned to commit SHAs and the Docker base images to digests, so a moved tag can't change what runs or ships.
+6. Builds the command-line tool (`ovi`) for linux-x64, linux-arm64, osx-x64, osx-arm64 and win-x64 as self-contained, trimmed single files, and runs the linux-x64 one. These jobs hold no write permission; a release attaches their files (see below).
+7. Pushes the image to GitHub Container Registry for amd64 and ARM64, only from `main` and version tags, and only after the smoke tests pass. The build and smoke-test jobs never hold push permission. Actions are pinned to commit SHAs and the Docker base images to digests, so a moved tag can't change what runs or ships.
 
 ## The docs workflow
 
@@ -37,4 +38,4 @@ docker pull ghcr.io/goldi0002/ovi:1
 
    Or create the release on GitHub's **Releases** page with a new `v1.2.3` tag on `main`: that creates the tag too, and CI fills in the release's title and notes.
 
-CI then runs every check, publishes the image tags above, and creates the GitHub Release with that version's changelog section as its notes. If the changelog has no section for the version, CI fails before anything is published. A tag with a suffix, such as `v1.3.0-rc.1`, becomes a pre-release: it gets its own tag but doesn't move `1`, `1.3` or `latest`.
+CI then runs every check, publishes the image tags above, and creates the GitHub Release with that version's changelog section as its notes. The release also gets the five `ovi` files and a `SHA256SUMS` file made from them, and the notes say how to check them. The binaries carry the tag's version (`ovi --version`). If the changelog has no section for the version, CI fails before anything is published. A tag with a suffix, such as `v1.3.0-rc.1`, becomes a pre-release: it gets its own tag but doesn't move `1`, `1.3` or `latest`.

@@ -66,13 +66,13 @@ internal static class Commands
         if (urls.Count == 1)
         {
             var body = ApiClient.Ensure(await api.SendAsync(HttpMethod.Post, "/api/links",
-                new { url = urls[0], customCode = args.Value("--code"), expiresAt = expires }, ct));
+                JsonSerializer.Serialize(new CreateLinkRequest(urls[0], args.Value("--code"), expires), CliJson.Default.CreateLinkRequest), ct));
             result = JsonNode.Parse(body)!;
             shortUrls = [ShortUrl(result)];
         }
         else
         {
-            var body = ApiClient.Ensure(await api.SendAsync(HttpMethod.Post, "/api/links/bulk", new { urls, expiresAt = expires }, ct));
+            var body = ApiClient.Ensure(await api.SendAsync(HttpMethod.Post, "/api/links/bulk", JsonSerializer.Serialize(new BulkLinksRequest(urls, expires), CliJson.Default.BulkLinksRequest), ct));
             var items = JsonNode.Parse(body)!["items"]!.AsArray();
             result = items;
             shortUrls = [.. items.Select(item => ShortUrl(item!))];

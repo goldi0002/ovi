@@ -13,13 +13,13 @@ public sealed record ApiResponse(HttpStatusCode Status, string Body, int? RetryA
 /// <summary>Calls the Ovi API. The key is set on each request as <c>X-Api-Key</c> and appears nowhere else.</summary>
 public sealed class ApiClient(HttpClient http, Uri server, string key)
 {
-    public async Task<ApiResponse> SendAsync(HttpMethod method, string pathAndQuery, object? body, CancellationToken ct)
+    public async Task<ApiResponse> SendAsync(HttpMethod method, string pathAndQuery, string? jsonBody, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(method, new Uri(server, pathAndQuery));
         request.Headers.TryAddWithoutValidation("X-Api-Key", key);
         request.Headers.Accept.ParseAdd("application/json");
-        if (body is not null)
-            request.Content = new StringContent(JsonSerializer.Serialize(body, JsonOptions), Encoding.UTF8, "application/json");
+        if (jsonBody is not null)
+            request.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
 
         HttpResponseMessage response;
         try
@@ -43,7 +43,6 @@ public sealed class ApiClient(HttpClient http, Uri server, string key)
         }
     }
 
-    public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     /// <summary>Turns a refusal into one line per problem, using the server's RFC 7807 body when there is one.</summary>
     public static string ErrorText(ApiResponse response)
