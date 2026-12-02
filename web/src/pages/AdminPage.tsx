@@ -188,7 +188,7 @@ function SearchBox({ label, placeholder, onSearch }: { label: string; placeholde
     onSearch(value.trim());
   }
   return (
-    <form role="search" onSubmit={submit} className="flex min-w-0 flex-1 gap-2 sm:max-w-sm">
+    <form role="search" onSubmit={submit} className="flex w-full min-w-0 gap-2 sm:w-auto sm:max-w-sm sm:flex-1">
       <label className="relative min-w-0 flex-1">
         <span className="sr-only">{label}</span>
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-placeholder" aria-hidden="true" />

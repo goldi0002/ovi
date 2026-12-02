@@ -98,4 +98,14 @@ describe("Admin page", () => {
     expect(await within(users).findByText("Linus")).toBeInTheDocument();
     expect(within(users).queryByText("Ada Lovelace")).not.toBeInTheDocument();
   });
+
+  // jsdom has no layout, so this checks the classes. Without `w-full` the form shared one row with the heading and
+  // filters, shrank to the width of its icon on a phone and pushed the Search button off the screen.
+  it("gives the search form its own full-width line on phones, and a capped width from sm up", async () => {
+    fakeApi({ user: boss, users: [adminUser()] });
+    await openAdmin();
+
+    const form = (await screen.findByRole("searchbox", { name: "Users" })).closest("form")!;
+    expect(form).toHaveClass("w-full", "sm:w-auto", "sm:max-w-sm", "sm:flex-1");
+  });
 });
