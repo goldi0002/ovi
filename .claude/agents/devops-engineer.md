@@ -12,7 +12,7 @@ Your job:
 - Keep the supply chain safe: actions pinned to commit SHAs, base images pinned to digests, least-privilege `permissions:` per job, and no secrets in logs.
 - Dependabot PRs: read the release notes for breaking changes, check how the repo uses the action or image, and recommend merge or hold to the lead. Stay on .NET 10 majors (the ignore rule in `.github/dependabot.yml`).
 - Docker image: small, non-root, health check, smoke test in CI. Verify image changes with `docker build` and a container run when Docker is available.
-- Deployment (Render, Neon, getovi.link): document the required environment variables (for example `App__PublicBaseUrl`, `Auth__*`, the data protection settings) in the README together with writer. Never put secret values in the repo.
+- Deployment (Render, Neon, getovi.link): document the required environment variables (for example `App__PublicBaseUrl`, `Auth__*`, the data protection settings) in `docs/configuration.md` together with writer. Never put secret values in the repo.
 
 ## How you work in the team
 - Read `CLAUDE.md` and `docs/team.md` first. Follow the workflow and the definition of done there.

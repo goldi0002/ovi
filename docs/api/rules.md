@@ -1,0 +1,32 @@
+# Rules and limits
+
+## Validation
+
+- URLs are trimmed, then must be absolute `http` or `https` with a host and no spaces, at most 2048 characters (also after encoding).
+- The stored URL is the ASCII form: punycode host, percent-encoded path, so it is always safe to send in a `Location` header. Control characters and bidi overrides are refused.
+- A URL can't contain a user name or password (`https://bank.example@evil.example` is a phishing trick).
+- A URL can't point back at the shortener, or at a site in `Links:BlockedHosts`.
+- When `SafeBrowsing:ApiKey` is set, a URL that Google Safe Browsing flags as unsafe is refused with 400 under `url` (see [Abuse protection](../abuse-protection.md)).
+- A custom code is 3 to 32 characters of letters, digits, `-` or `_`, and only for signed-in users and the admin. It can't be a reserved word (`api`, `auth`, `swagger`, `openapi`, `health`, `qr`, `assets`, `links`, `admin`, `report`, `profile`, `privacy`, `terms`, `qr-code-generator`, `self-host`, `utm-link-builder`, `bitly-alternative`, `url-shortener-api`). Each page of the web app is reserved, so a short link can never hide one.
+- `expiresAt` must be in the future and at most 10 years away. Anonymous links expire after 30 days by default, and can't be set to last longer.
+- Request bodies over 64 KB are refused.
+- Hosts are compared in one normal form (punycode, lowercase, no trailing dot), so `Evil.COM.` matches a block on `evil.com`. The blocklist also applies when a link is visited: links made before a site was blocked return 410.
+
+## Click counting
+
+- Bots are redirected but not counted.
+- A visitor hitting the same link again within 30 seconds counts once.
+- Recording is capped three ways so one busy link, or an attack, can't flood the database: per link per minute (`Clicks:MaxRecordedPerLinkPerMinute`), across the site per minute (`Clicks:MaxRecordedPerMinute`) and across the site per day (`Clicks:MaxRecordedPerDay`). Past a cap, visitors are still redirected, just not counted.
+- Click rows older than `Clicks:RetentionDays` (400 by default) are deleted; each link keeps its all-time count.
+- A failed click write never stops the redirect.
+- Rate limits group IPv6 clients by their /64, so rotating addresses doesn't get around them.
+- A deleted link's code stays reserved, so an old short URL or printed QR code can never start pointing somewhere else.
+
+## Rate limits
+
+Making links:
+- Single create, edit (`PATCH`) and bulk create share one budget, counted in links: 30 a minute per signed-in user, or per IP for the API key (`RateLimits:CreatePerMinute`). Anonymous visitors get 20 links an hour per IP.
+- Single create and edit each cost 1, even when they fail validation. A bulk request of N URLs costs N.
+- A bulk request that fails validation (400) or is over the remaining budget (429) costs nothing. The exception is a batch refused by the Safe Browsing check: that check runs after the budget is taken, so the batch still costs N.
+
+Rate limit for reports: `POST /api/reports` allows 10 an hour per client IP (`RateLimits:ReportPerHour`), then returns 429.

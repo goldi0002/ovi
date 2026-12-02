@@ -40,14 +40,16 @@ jobs:
         run: dotnet build --no-restore -c Release
 
       - name: Test
-        run: dotnet test --no-build -c Release --logger "trx;LogFileName=results.trx" --results-directory TestResults
+        run: dotnet test --no-build -c Release --logger "trx;LogFileName=results.trx" --collect:"XPlat Code Coverage" --results-directory TestResults
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
-          path: TestResults/*.trx
+          path: |
+            TestResults/*.trx
+            TestResults/**/coverage.cobertura.xml
           if-no-files-found: ignore
 
       - name: Check licenses and vulnerabilities
@@ -55,6 +57,10 @@ jobs:
 
       - name: Test scripts
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
+      # Settings, reserved codes and sitemap pages in the code must be in the docs (routes are checked by DocsTests).
+      - name: Check the docs match the code
+        run: python3 scripts/check-docs.py
 
       # A release can't go out without notes: fail before anything is built or published.
       - name: Check release notes
