@@ -2,6 +2,8 @@
 
 Ovi's HTTP API is what the web app itself uses, so anything you can do in the browser you can script. A public page, `/url-shortener-api`, shows the same calls with curl examples.
 
+For the terminal, the [command-line tool](../cli.md) wraps the common calls.
+
 ## Who is calling
 
 Each `/api` request acts as one of four callers:

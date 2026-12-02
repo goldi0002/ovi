@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Ovi.Api\Ovi.Api.csproj" />
+    <!-- The CLI is tested end to end against the real API. -->
+    <ProjectReference Include="..\..\cli\Ovi.Cli\Ovi.Cli.csproj" />
   </ItemGroup>
 
 </Project>
