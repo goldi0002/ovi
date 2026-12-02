@@ -2,7 +2,7 @@
 
 User-facing changes to Ovi, newest first.
 
-## Unreleased
+## 1.0.1 — 2026-12-02
 
 - **Admin search on phones.** On the admin dashboard's Users and Links tabs, the search box shrank to the width of its magnifier icon on a phone, the Search button hung off the edge of the screen and the page scrolled sideways. The search now takes its own full-width line on a phone and sits beside the heading from tablet width up. Browser only; no API or database change.
 - **A command-line tool, `ovi`.** One self-contained program (Linux, macOS, Windows) that shortens links on getovi.link or your own server with a personal API key: `ovi login` (the key is read without echo, checked, then saved owner-only), `ovi shorten` (one URL, several or `-` for standard input, with `--code`, `--expires 30d`, `--copy` and `--json`), `ovi list` and `ovi delete`. Settings come from `--server`, `OVI_URL` and `OVI_API_KEY`, or the saved file; there is deliberately no key option. It never follows redirects with your key, accepts only `https://` servers (plus localhost), and has stable exit codes for scripts. It uses the existing API, so the server is unchanged. Each release attaches a file for Linux (x64 and ARM64), macOS (Intel and Apple silicon) and Windows, built by CI, with a `SHA256SUMS` file to check them; CI builds all five on every change, so a broken build fails in the pull request. The files are self-contained and trimmed, about 14 MB each. See [Command-line tool](cli.md).
