@@ -1,6 +1,6 @@
 # Command-line tool (`ovi`)
 
-Status: built (v1); stack and scope decided by the owner on 2026-12-02. Tracks issue #72. Owner of this file: pm. User guide: [Command-line tool](../cli.md).
+Status: built (v1), release pipeline included; stack and scope decided by the owner on 2026-12-02. Tracks issue #72. Owner of this file: pm. User guide: [Command-line tool](../cli.md).
 
 ## Problem
 
