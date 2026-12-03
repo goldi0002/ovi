@@ -2,6 +2,8 @@
 
 `ovi` is a small command-line program that shortens links on any Ovi server, [getovi.link](https://getovi.link) or your own. It is one self-contained file: there is nothing else to install.
 
+For a button in your browser instead, see the [browser extension](extension.md).
+
 It needs a [personal API key](api/keys.md#personal-api-keys) (make one on your profile page) or, on your own server, the admin key.
 
 ## Install

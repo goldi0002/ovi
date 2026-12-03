@@ -65,6 +65,11 @@ class NotesTests(unittest.TestCase):
         self.assertIn("sha256sum --check --ignore-missing SHA256SUMS", text)
         self.assertIn("https://goldi0002.github.io/ovi/cli/", text)
 
+    def test_points_to_the_browser_extension_download(self):
+        text = release_notes.notes(CHANGELOG, "1.1.0")
+        self.assertIn("ovi-extension.zip", text)
+        self.assertIn("https://goldi0002.github.io/ovi/extension/", text)
+
 
 class MainTests(unittest.TestCase):
     def test_rejects_a_bad_version(self):

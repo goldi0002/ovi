@@ -156,6 +156,37 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The browser extension: its logic is tested with Node's built-in runner (no dependencies), the manifest is checked
+  # so its permissions can't widen by accident, and the zip that a release attaches is built here for every change.
+  extension:
+    name: Browser extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Test
+        run: node --test extension/test/*.test.js
+
+      - name: Check the manifest and package
+        run: |
+          set -euo pipefail
+          version=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME#v}"; fi
+          mkdir dist
+          python3 scripts/package-extension.py dist/ovi-extension.zip $version
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ovi-extension
+          path: dist/ovi-extension.zip
+          if-no-files-found: error
+          retention-days: 7
+
   # Builds the image for every change and smoke-tests it, but holds no push permission.
   docker:
     name: Docker image
@@ -301,7 +332,7 @@ jobs:
 
   release:
     name: GitHub Release
-    needs: [publish, cli]
+    needs: [publish, cli, extension]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -320,12 +351,15 @@ jobs:
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'ovi-cli-*' --dir downloaded
           mkdir cli-assets
           find downloaded -type f -exec mv -t cli-assets {} +
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name ovi-extension --dir downloaded-extension
+          mv downloaded-extension/ovi-extension.zip .
 
       - name: Checksums
         run: |
           set -euo pipefail
           cd cli-assets
-          test "$(ls | wc -l)" = 5
+          test "$(ls | wc -l)" = 5   # the five command-line builds; the extension zip is added after this check
+          cp ../ovi-extension.zip .
           sha256sum ovi-* > SHA256SUMS
           cat SHA256SUMS
 

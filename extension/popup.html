@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>Ovi</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon-32.png" alt="" width="20" height="20">
+    <h1>Ovi</h1>
+    <button id="open-settings" class="link" type="button">Settings</button>
+  </header>
+
+  <main id="main" hidden>
+    <p class="page" id="page-host"></p>
+    <p class="muted small" id="page-url"></p>
+
+    <details>
+      <summary>Options</summary>
+      <label for="code">Custom code</label>
+      <input id="code" type="text" autocomplete="off" spellcheck="false" maxlength="32" placeholder="3 to 32 letters, digits, - or _">
+      <label for="expiry">Expires</label>
+      <select id="expiry"></select>
+    </details>
+
+    <button id="shorten" class="primary" type="button">Shorten and copy</button>
+
+    <div id="result" hidden>
+      <label for="short">Short link</label>
+      <div class="row">
+        <input id="short" type="text" readonly>
+        <button id="copy" type="button">Copy</button>
+      </div>
+    </div>
+    <p id="status" class="small" role="status" aria-live="polite"></p>
+  </main>
+
+  <form id="settings" hidden>
+    <label for="server">Server</label>
+    <input id="server" type="text" inputmode="url" autocomplete="off" spellcheck="false" required>
+    <label for="key">Personal API key</label>
+    <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="ovi_…">
+    <p class="muted small">Make a key on your <a id="profile-link" href="https://getovi.link/profile" target="_blank" rel="noopener noreferrer">profile page</a>. It is kept only in this browser and sent only to the server above.</p>
+    <div class="row">
+      <button id="save" class="primary" type="submit">Save</button>
+      <button id="signout" type="button">Remove key</button>
+    </div>
+    <p id="settings-status" class="small" role="status" aria-live="polite"></p>
+  </form>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

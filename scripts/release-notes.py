@@ -43,6 +43,9 @@ def notes(changelog: str, version: str) -> str:
         + "```bash\nsha256sum --check --ignore-missing SHA256SUMS\n```\n\n"
         + "On macOS use `shasum -a 256 --check --ignore-missing SHA256SUMS`. "
         + f"Setup and commands are in the [documentation]({DOCS}cli/).\n"
+        + "\n## Browser extension\n\n"
+        + "`ovi-extension.zip` (Chrome, Edge, Brave and Firefox) is attached below and listed in `SHA256SUMS`. "
+        + f"Install steps are in the [documentation]({DOCS}extension/).\n"
     )
 
 
