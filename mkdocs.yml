@@ -78,6 +78,7 @@ nav:
       - How the agent team works: team.md
       - Product specs:
           - Bulk shortening: product/bulk-shortening.md
+          - Block site (admin): product/block-site.md
           - Command-line tool: product/cli.md
       - Decisions:
           - "0001 Agent team": decisions/0001-agent-team.md

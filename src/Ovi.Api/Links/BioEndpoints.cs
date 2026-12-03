@@ -77,7 +77,7 @@ public static class BioEndpoints
         .Produces(StatusCodes.Status404NotFound);
 
         // The click on an entry: counted, then sent on. Blocked sites and suspended owners stop working like short links do.
-        app.MapGet("/b/{handle}/{id:int}", async (string handle, int id, HttpRequest request, AppDbContext db, IConfiguration config,
+        app.MapGet("/b/{handle}/{id:int}", async (string handle, int id, HttpRequest request, AppDbContext db, BlockedSites blocked,
             ClickRecorder recorder, ILogger<BioPage> log) =>
         {
             var http = request.HttpContext;
@@ -85,7 +85,7 @@ public static class BioEndpoints
             var page = await FindPublicAsync(db, handle);
             var entry = page?.Entries.FirstOrDefault(e => e.Id == id);
             if (entry is null) return DeadLinkPage.Respond(http, DeadLinkState.NotFound, Results.NotFound());
-            if (LinkRules.IsBlockedUrl(entry.Url, config))
+            if (blocked.IsBlockedUrl(entry.Url))
                 return DeadLinkPage.Respond(http, DeadLinkState.Disabled,
                     Results.Problem(statusCode: StatusCodes.Status410Gone, title: "This link has been disabled."));
 
@@ -112,7 +112,7 @@ public static class BioEndpoints
     }
 
     private static async Task<IResult> SavePage(SaveBioRequest? request, HttpContext http, AppDbContext db, ShortUrlBuilder urls,
-        IConfiguration config, IUrlThreatCheck threats, CreateBudget budget, TimeProvider time)
+        IConfiguration config, BlockedSites blocked, IUrlThreatCheck threats, CreateBudget budget, TimeProvider time)
     {
         if (Refuse(http) is { } refusal) return refusal;
         if (request is null)
@@ -151,7 +151,7 @@ public static class BioEndpoints
                 var label = entries[i].Label?.Trim() ?? "";
                 if (label.Length == 0 || label.Length > BioPage.MaxLabelLength || label.Any(IsHidden))
                     errors[$"entries[{i}].label"] = [$"Give the link a label of 1 to {BioPage.MaxLabelLength} characters."];
-                if (LinkRules.UrlProblem(entries[i].Url, urls, config, out var uri) is { } problem)
+                if (LinkRules.UrlProblem(entries[i].Url, urls, blocked, out var uri) is { } problem)
                     errors[$"entries[{i}].url"] = [problem];
                 uris[i] = uri;
                 if (entries[i].Id is { } entryId && !seenIds.Add(entryId))

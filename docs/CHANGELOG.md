@@ -2,6 +2,10 @@
 
 User-facing changes to Ovi, newest first.
 
+## Unreleased
+
+- **Block site, for admins.** On the admin dashboard, the **Links** tab has a **Block site** button on every row (and the **Reports** tab has one on every reported link), and a new **Blocked sites** tab lets you block a site by name or by pasting a link to it, with an optional reason, and unblock it later. A blocked site and its subdomains can no longer be shortened, and every link already made to it stops working at once (the "This link has been disabled" page, 410), including its QR code and link-in-bio entries, with no restart or settings change. Before this, blocking a site meant editing `Links__BlockedHosts` and redeploying. That setting still works and is shown read-only on the new tab. New table `BlockedSites` (migration `AddBlockedSites`), new setting `Links__BlockedSitesRefreshSeconds` (default 30: how soon another server notices a change), and three admin routes: `GET`, `POST` and `DELETE /api/admin/blocked-sites`. Links on a blocked site show a **Site blocked** badge instead of Active (new `siteBlocked` field on the admin links and reports lists), and their Block site button is hidden. See [Admins](admins.md#blocked-sites).
+
 ## 1.0.1 — 2026-12-02
 
 - **Admin search on phones.** On the admin dashboard's Users and Links tabs, the search box shrank to the width of its magnifier icon on a phone, the Search button hung off the edge of the screen and the page scrolled sideways. The search now takes its own full-width line on a phone and sits beside the heading from tablet width up. Browser only; no API or database change.

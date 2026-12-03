@@ -1,6 +1,6 @@
-import { ChartColumn, Flag, Link2, MousePointerClick, Search, ShieldOff, Trash2, TimerOff, UserRound, Users, UserX, X } from "lucide-react";
+import { Ban, ChartColumn, Flag, Link2, MousePointerClick, Search, ShieldOff, Trash2, TimerOff, UserRound, Users, UserX, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ApiError, type AdminLink, type AdminOverview, type AdminReport, type ReportReason, type ReportResolution, type AdminUser, type Link, type OviApi, type Page } from "../api";
+import { ApiError, type AdminLink, type AdminOverview, type AdminReport, type BlockedSite, type ReportReason, type ReportResolution, type AdminUser, type Link, type OviApi, type Page } from "../api";
 import { Pager as PagerControls, Status } from "../components/LinksTable";
 import { ClicksChart, StatsDialog } from "../components/StatsDialog";
 import { useConfirm } from "../components/ui/Confirm";
@@ -26,7 +26,7 @@ export function AdminPage({ api, state, onLogIn, onUnauthorized }: Props) {
   const loadOverview = useCallback(() => (isAdmin ? api.adminOverview() : Promise.resolve(null)), [api, isAdmin]);
   const overview = useLoad<AdminOverview | null>(loadOverview, onUnauthorized);
   const openReports = overview.data?.openReports ?? 0;
-  const [tab, setTab] = useState<"users" | "links" | "reports">("users");
+  const [tab, setTab] = useState<"users" | "links" | "reports" | "blocked">("users");
   const [ownerFilter, setOwnerFilter] = useState<{ value: string; label: string } | null>(null);
 
   usePageTitle("Admin");
@@ -60,7 +60,7 @@ export function AdminPage({ api, state, onLogIn, onUnauthorized }: Props) {
 
           <section className="grid gap-4">
             <div className={`${segmentTrack} w-fit`} role="tablist" aria-label="Admin lists">
-              {(["users", "links", "reports"] as const).map((t) => (
+              {(["users", "links", "reports", "blocked"] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
@@ -70,7 +70,7 @@ export function AdminPage({ api, state, onLogIn, onUnauthorized }: Props) {
                   className={segment(tab === t, "px-4")}
                   onClick={() => setTab(t)}
                 >
-                  {t === "users" ? "Users" : t === "links" ? "Links" : "Reports"}
+                  {t === "users" ? "Users" : t === "links" ? "Links" : t === "reports" ? "Reports" : "Blocked sites"}
                   {t === "reports" && openReports > 0 && (
                     <span className="ml-1.5 rounded-full bg-error-bg px-1.5 py-px text-xs font-medium text-danger tabular-nums" aria-hidden="true">
                       {numbers.format(openReports)}
@@ -83,6 +83,8 @@ export function AdminPage({ api, state, onLogIn, onUnauthorized }: Props) {
               <UsersList api={api} onUnauthorized={onUnauthorized} onShowLinks={showLinksOf} />
             ) : tab === "reports" ? (
               <ReportsList api={api} onUnauthorized={onUnauthorized} onChanged={() => void overview.reload()} />
+            ) : tab === "blocked" ? (
+              <BlockedSitesList api={api} onUnauthorized={onUnauthorized} />
             ) : (
               <LinksList
                 api={api}
@@ -212,6 +214,45 @@ function Pager({ page, data, onPage }: { page: number; data: Page<unknown> | nul
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
   if (pages <= 1) return null;
   return <PagerControls page={page} totalPages={pages} onPage={onPage} range={data ? `${data.total} in all` : undefined} />;
+}
+
+/** The site a link goes to ("example.com"), or null if the address can't be read. */
+function siteOf(url: string): string | null {
+  try {
+    return new URL(url).hostname.replace(/\.$/, "") || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Blocks a whole site after asking: nobody can shorten links to it or its subdomains, and every existing link to it
+ * stops working. `onDone` runs after it is blocked; failures go to `onError`.
+ */
+function useBlockSite(api: OviApi, onDone: () => void, onError: (message: string) => void) {
+  const confirm = useConfirm();
+  const notify = useToast();
+  return async (host: string, reason: string) => {
+    const ok = await confirm({
+      title: `Block ${host}?`,
+      message: (
+        <>
+          Nobody will be able to shorten links to <strong className="font-semibold text-ink">{host}</strong> or its subdomains, and every existing link to
+          them will stop working. You can unblock it later under Blocked sites.
+        </>
+      ),
+      confirmLabel: "Block site",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await api.blockSite(host, reason);
+      notify(`Blocked ${host}`);
+      onDone();
+    } catch (err) {
+      onError(err instanceof ApiError ? err.message : "Couldn't block the site.");
+    }
+  };
 }
 
 /** One row of a list: a card on phones, a row with a hairline between on wider screens. */
@@ -362,6 +403,7 @@ function LinksList({
   const closeStats = useCallback(() => setStatsFor(null), []);
   const confirm = useConfirm();
   const notify = useToast();
+  const blockSite = useBlockSite(api, () => void reload(), setActionError);
 
   useEffect(() => setPage(1), [owner]);
 
@@ -460,7 +502,7 @@ function LinksList({
                   >
                     /{row.link.code}
                   </a>
-                  <Status link={row.link} />
+                  {row.siteBlocked ? <Badge tone="danger">Site blocked</Badge> : <Status link={row.link} />}
                 </p>
                 <p className="truncate text-[0.8125rem] text-muted" title={row.link.url}>
                   {row.link.url}
@@ -482,6 +524,20 @@ function LinksList({
                 >
                   <ChartColumn />
                 </button>
+                {!row.siteBlocked && siteOf(row.link.url) && (
+                  <button
+                    type="button"
+                    className={`${iconButton} hover:not-disabled:text-danger`}
+                    onClick={() => {
+                      setActionError(null);
+                      void blockSite(siteOf(row.link.url)!, `From link /${row.link.code}`);
+                    }}
+                    aria-label={`Block site ${siteOf(row.link.url)}`}
+                    data-tip="Block site"
+                  >
+                    <Ban />
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`${iconButton} hover:not-disabled:text-danger`}
@@ -517,6 +573,7 @@ function ReportsList({ api, onUnauthorized, onChanged }: { api: OviApi; onUnauth
     onChanged();
     await reloadList();
   };
+  const blockSite = useBlockSite(api, () => void reload(), setActionError);
 
   async function resolve(row: AdminReport, resolution: ReportResolution) {
     setBusy(row.code);
@@ -605,6 +662,7 @@ function ReportsList({ api, onUnauthorized, onChanged }: { api: OviApi; onUnauth
                     <Badge tone="danger">
                       {row.openReports} open {row.openReports === 1 ? "report" : "reports"}
                     </Badge>
+                    {row.siteBlocked && <Badge tone="danger">Site blocked</Badge>}
                     {(Object.keys(REASON_LABELS) as ReportReason[])
                       .filter((r) => row.reasons[r] > 0)
                       .map((r) => (
@@ -640,6 +698,19 @@ function ReportsList({ api, onUnauthorized, onChanged }: { api: OviApi; onUnauth
                   <button type="button" className={button("danger", "sm")} onClick={() => void remove(row)} aria-label={`Delete /${row.code}`}>
                     Delete link
                   </button>
+                  {!row.siteBlocked && siteOf(row.url) && (
+                    <button
+                      type="button"
+                      className={button("danger", "sm")}
+                      onClick={() => {
+                        setActionError(null);
+                        void blockSite(siteOf(row.url)!, `From a report of /${row.code}`);
+                      }}
+                      aria-label={`Block site ${siteOf(row.url)}`}
+                    >
+                      Block site
+                    </button>
+                  )}
                   {row.owner && (
                     <button type="button" className={button("danger", "sm")} onClick={() => void suspend(row)} aria-label={`Suspend owner of /${row.code}`}>
                       Suspend owner
@@ -652,6 +723,136 @@ function ReportsList({ api, onUnauthorized, onChanged }: { api: OviApi; onUnauth
         </ul>
       )}
       <Pager page={page} data={data} onPage={setPage} />
+    </div>
+  );
+}
+
+/** Sites blocked for everyone: nobody can shorten links to them (or their subdomains) and their existing links stop working. */
+function BlockedSitesList({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () => void }) {
+  const load = useCallback(() => api.adminBlockedSites(), [api]);
+  const { data, error, reload } = useLoad(load, onUnauthorized);
+  const [site, setSite] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const confirm = useConfirm();
+  const notify = useToast();
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    const typed = site.trim();
+    if (!typed) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      const made = await api.blockSite(typed, reason.trim());
+      notify(`Blocked ${made.host}`);
+      setSite("");
+      setReason("");
+      await reload();
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) return onUnauthorized();
+      setActionError(err instanceof ApiError ? err.message : "Couldn't block the site.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unblock(row: BlockedSite) {
+    const ok = await confirm({
+      title: `Unblock ${row.host}?`,
+      message: "People will be able to shorten links to it again, and its existing links will start working.",
+      confirmLabel: "Unblock site",
+    });
+    if (!ok) return;
+    setActionError(null);
+    try {
+      await api.unblockSite(row.id);
+      notify(`Unblocked ${row.host}`);
+      await reload();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Couldn't unblock the site.");
+    }
+  }
+
+  return (
+    <div className="grid gap-3">
+      <p className="flex items-center gap-2 text-[0.9375rem] font-semibold">
+        Blocked sites {data && <span className="rounded-full bg-subtle px-2 py-px text-xs font-medium text-muted tabular-nums">{data.items.length}</span>}
+      </p>
+      <form onSubmit={add} className={`${card} grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end`} aria-label="Block a site">
+        <label className="grid gap-1.5 text-[0.8125rem] font-medium">
+          Site or link
+          <input
+            className={input}
+            value={site}
+            onChange={(e) => setSite(e.target.value)}
+            placeholder="evil.example"
+            maxLength={2048}
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+        <label className="grid gap-1.5 text-[0.8125rem] font-medium">
+          Reason <span className="sr-only">(optional)</span>
+          <input className={input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Optional, e.g. phishing" maxLength={200} autoComplete="off" />
+        </label>
+        <button type="submit" className={button("danger-solid", "md")} disabled={busy || site.trim() === ""}>
+          Block site
+        </button>
+      </form>
+      <p className="text-xs text-muted">Blocking a site also blocks its subdomains. Links already made to it stop working at once.</p>
+      {(error || actionError) && (
+        <p className={errorBox} role="alert">
+          {error ?? actionError}
+        </p>
+      )}
+      {!data && !error && (
+        <div role="status" aria-label="Loading blocked sites" className="grid gap-3">
+          <Skeleton className="h-16 rounded-xl" />
+        </div>
+      )}
+      {data && data.items.length === 0 && <EmptyState icon={<Ban />} title="No sites blocked here." />}
+      {data && data.items.length > 0 && (
+        <ul
+          className={`${card} overflow-hidden text-sm max-md:grid max-md:gap-3 max-md:rounded-none max-md:bg-transparent max-md:shadow-none`}
+          aria-label="Blocked sites"
+        >
+          {data.items.map((row) => (
+            <Row key={row.id}>
+              <div className="min-w-0">
+                <p className="truncate font-mono text-[0.8125rem] font-semibold" title={row.host}>
+                  {row.host}
+                </p>
+                {row.reason && <p className="break-words text-[0.8125rem] text-muted">{row.reason}</p>}
+                <p className="truncate text-xs text-muted">
+                  {row.blockedBy ? `Blocked by ${row.blockedBy}` : "Blocked"} · <span title={formatDateTime(row.createdAt)}>{formatRelative(row.createdAt)}</span>
+                </p>
+              </div>
+              <div className="flex gap-2 md:justify-end">
+                <button type="button" className={button("default", "sm")} onClick={() => void unblock(row)} aria-label={`Unblock ${row.host}`}>
+                  Unblock
+                </button>
+              </div>
+            </Row>
+          ))}
+        </ul>
+      )}
+      {data && data.configuredHosts.length > 0 && (
+        <div className={`${card} px-5 py-4`}>
+          <h3 className="text-sm font-semibold">Blocked in the server settings</h3>
+          <p className="mt-1 text-xs text-muted">
+            These come from <code className="font-mono">Links__BlockedHosts</code>. They can only be changed there, and they stay blocked even if you unblock a site above.
+          </p>
+          <ul className="mt-2.5 flex flex-wrap gap-2" aria-label="Sites blocked in the server settings">
+            {data.configuredHosts.map((host) => (
+              <li key={host}>
+                <Badge>{host}</Badge>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

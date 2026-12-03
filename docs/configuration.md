@@ -6,7 +6,8 @@
 | `Auth:Google:ClientId` / `ClientSecret` | `Auth__Google__ClientId` / `Auth__Google__ClientSecret` | none | Turns on **Continue with Google** |
 | `Auth:GitHub:ClientId` / `ClientSecret` | `Auth__GitHub__ClientId` / `Auth__GitHub__ClientSecret` | none | Turns on **Continue with GitHub** |
 | `Auth:AdminEmails` | `Auth__AdminEmails` | none | Comma-separated verified emails that are admins when signed in (case-insensitive) |
-| `Links:BlockedHosts` | `Links__BlockedHosts` | none | Comma-separated sites that can't be shortened (their subdomains too), e.g. to stop spam |
+| `Links:BlockedHosts` | `Links__BlockedHosts` | none | Comma-separated sites that can't be shortened (their subdomains too), e.g. to stop spam. Admins can also block sites from the dashboard without a restart: see [Blocked sites](admins.md#blocked-sites) |
+| `Links:BlockedSitesRefreshSeconds` | `Links__BlockedSitesRefreshSeconds` | `30` | How often a server re-reads the sites admins blocked from the dashboard, so a change made on another server arrives. A change made on this server applies at once. Minimum `1` |
 | `SafeBrowsing:ApiKey` | `SafeBrowsing__ApiKey` | none | Google Safe Browsing API key. When it's missing or blank, the check is off. See [Abuse protection](abuse-protection.md#abuse-protection) |
 | `SafeBrowsing:TimeoutSeconds` | `SafeBrowsing__TimeoutSeconds` | `3` | How long to wait for Google before allowing the link. Minimum `1`; a value that isn't a whole number falls back to `3` |
 | `App:PublicBaseUrl` | `App__PublicBaseUrl` | none (`RENDER_EXTERNAL_URL` on Render) | **Set in production.** Base for short URLs and QR codes. If neither is set, they're built from the request's Host header, which clients control. |
