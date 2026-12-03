@@ -17,6 +17,7 @@ function report(overrides: Partial<AdminReport> = {}): AdminReport {
     reasons: { phishing: 2, malware: 0, spam: 1, other: 0 },
     latestAt: "2026-11-16T10:00:00Z",
     details: ["Looks like a bank login"],
+    siteBlocked: false,
     ...overrides,
   };
 }
