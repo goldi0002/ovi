@@ -17,6 +17,9 @@ builder.Services.AddSingleton<Ovi.Api.Infrastructure.WebUiIndex>();
 builder.Services.AddSingleton<CodeSource>();
 builder.Services.AddSingleton<ClickRecorder>();
 builder.Services.AddSingleton<RedirectCache>();
+// The sites admins blocked, kept in memory for the redirect path; also loads them when the app starts.
+builder.Services.AddSingleton<BlockedSites>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<BlockedSites>());
 builder.Services.AddSingleton<Ovi.Api.Accounts.ExportGuard>();
 builder.Services.AddHostedService<ClickRetentionService>();
 builder.Services.AddOviRateLimits(builder.Configuration);

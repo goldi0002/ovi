@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Link> Links => Set<Link>();
     public DbSet<Click> Clicks => Set<Click>();
     public DbSet<LinkReport> LinkReports => Set<LinkReport>();
+    public DbSet<BlockedSite> BlockedSites => Set<BlockedSite>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<BioPage> BioPages => Set<BioPage>();
     public DbSet<BioEntry> BioEntries => Set<BioEntry>();
@@ -81,6 +82,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         report.Property(r => r.Details).HasMaxLength(LinkReport.MaxDetailsLength);
         // The admin queue and the per-link cap only look at open reports, so index just those rows.
         report.HasIndex(r => r.LinkId).HasFilter("\"ResolvedAt\" IS NULL");
+
+        var blockedSite = modelBuilder.Entity<BlockedSite>();
+        blockedSite.HasIndex(b => b.Host).IsUnique();
+        blockedSite.Property(b => b.Host).HasMaxLength(BlockedSite.MaxHostLength);
+        blockedSite.Property(b => b.Reason).HasMaxLength(BlockedSite.MaxReasonLength);
     }
 }
 

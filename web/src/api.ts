@@ -159,6 +159,25 @@ export interface AdminLink {
   /** The account that made it; null for anonymous and API-key links. */
   owner: { id: number; name: string; email: string | null } | null;
   anonymous: boolean;
+  /** The link's site is blocked (from the dashboard or the settings), so the link returns 410. */
+  siteBlocked: boolean;
+}
+
+/** A site an admin blocked from the dashboard. */
+export interface BlockedSite {
+  id: number;
+  /** The site's name: lowercase, with no "www" added. Its subdomains are blocked too. */
+  host: string;
+  reason: string | null;
+  createdAt: string;
+  /** The admin's name; null when the API key did it. */
+  blockedBy: string | null;
+}
+
+/** GET /api/admin/blocked-sites. `configuredHosts` come from the Links__BlockedHosts setting and can't be changed here. */
+export interface BlockedSites {
+  items: BlockedSite[];
+  configuredHosts: string[];
 }
 
 export type ReportReason = "phishing" | "malware" | "spam" | "other";
@@ -183,6 +202,8 @@ export interface AdminReport {
   latestAt: string;
   /** The latest few non-empty details the reporters wrote. */
   details: string[];
+  /** The link's site is already blocked. */
+  siteBlocked: boolean;
 }
 
 /** "anonymous", "apikey", a user id, or "" for every link. */
@@ -360,6 +381,19 @@ export class OviApi {
     return this.request(
       `/api/admin/links?page=${page}&pageSize=${pageSize}&q=${encodeURIComponent(q)}&owner=${encodeURIComponent(owner)}`,
     );
+  }
+
+  adminBlockedSites(): Promise<BlockedSites> {
+    return this.request("/api/admin/blocked-sites");
+  }
+
+  /** Blocks a site. `site` is a name such as evil.example or any link to it. 400 errors come back per field (site, reason); 409 when it is already blocked. */
+  blockSite(site: string, reason?: string): Promise<BlockedSite> {
+    return this.request("/api/admin/blocked-sites", { method: "POST", body: JSON.stringify({ site, reason: reason || null }) });
+  }
+
+  unblockSite(id: number): Promise<void> {
+    return this.request(`/api/admin/blocked-sites/${id}`, { method: "DELETE" });
   }
 
   adminReports(page = 1, pageSize = 20): Promise<Page<AdminReport>> {

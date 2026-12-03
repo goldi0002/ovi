@@ -43,14 +43,24 @@ public record ReasonCounts(int Phishing, int Malware, int Spam, int Other);
 /// <param name="Details">The latest (up to 5) non-empty details people wrote.</param>
 public record AdminReport(
     string Code, string ShortUrl, string Url, LinkOwner? Owner, bool Anonymous, int OpenReports,
-    ReasonCounts Reasons, DateTime LatestAt, IReadOnlyList<string> Details);
+    ReasonCounts Reasons, DateTime LatestAt, IReadOnlyList<string> Details, bool SiteBlocked);
 
 public record ResolveReportsRequest(string? Resolution);
 
 public record LinkOwner(int Id, string Name, string? Email);
 
+/// <param name="BlockedBy">The admin's name; null when the API key did it or the account is gone.</param>
+public record BlockedSiteItem(int Id, string Host, string? Reason, DateTime CreatedAt, string? BlockedBy);
+
+/// <param name="ConfiguredHosts">Sites blocked by <c>Links:BlockedHosts</c>. They can only be changed in the settings.</param>
+public record BlockedSitesResponse(IReadOnlyList<BlockedSiteItem> Items, IReadOnlyList<string> ConfiguredHosts);
+
+/// <param name="Site">A site name such as "evil.example", or any link to it.</param>
+public record BlockSiteRequest(string? Site, string? Reason);
+
 /// <param name="Owner">The account that made the link; null for anonymous and API-key links.</param>
-public record AdminLink(LinkResponse Link, LinkOwner? Owner, bool Anonymous);
+/// <param name="SiteBlocked">The link's site is blocked (here or in the settings), so the link returns 410.</param>
+public record AdminLink(LinkResponse Link, LinkOwner? Owner, bool Anonymous, bool SiteBlocked);
 
 /// <summary>
 /// The admin dashboard's API. Every route sits in one group guarded by <see cref="AdminEndpointExtensions.RequireAdmin"/>,
@@ -73,6 +83,11 @@ public static class AdminEndpoints
         admin.MapPost("/users/{id:int}/block", (int id, HttpContext http, AppDbContext db, TimeProvider time, IConfiguration config, RedirectCache cache) =>
                 SetBlockedAsync(id, block: true, http, db, time, config, cache))
             .Produces(StatusCodes.Status204NoContent).ProducesValidationProblem().Produces(StatusCodes.Status404NotFound);
+        admin.MapGet("/blocked-sites", ListBlockedSites).Produces<BlockedSitesResponse>();
+        admin.MapPost("/blocked-sites", BlockSite)
+            .Produces<BlockedSiteItem>(StatusCodes.Status201Created).ProducesValidationProblem().Produces(StatusCodes.Status409Conflict);
+        admin.MapDelete("/blocked-sites/{id:int}", UnblockSite)
+            .Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound);
         admin.MapPost("/users/{id:int}/unblock", (int id, HttpContext http, AppDbContext db, TimeProvider time, IConfiguration config, RedirectCache cache) =>
                 SetBlockedAsync(id, block: false, http, db, time, config, cache))
             .Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound);
@@ -143,7 +158,7 @@ public static class AdminEndpoints
 
     /// <param name="owner">"anonymous", "apikey" (made with the API key), a user id, or empty for every link.</param>
     private static async Task<IResult> ListLinks(
-        AppDbContext db, ShortUrlBuilder urls, int page = 1, int pageSize = 20, string? q = null, string? owner = null)
+        AppDbContext db, ShortUrlBuilder urls, BlockedSites blocked, int page = 1, int pageSize = 20, string? q = null, string? owner = null)
     {
         if (PagingProblem(page, pageSize) is { } problem) return problem;
 
@@ -173,7 +188,7 @@ public static class AdminEndpoints
                           select new { Link = l, Owner = u == null ? null : new LinkOwner(u.Id, u.Name, u.Email) })
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
 
-        var items = rows.Select(r => new AdminLink(LinkResponse.From(r.Link, urls), r.Owner, r.Link.Anonymous)).ToList();
+        var items = rows.Select(r => new AdminLink(LinkResponse.From(r.Link, urls), r.Owner, r.Link.Anonymous, blocked.IsBlockedUrl(r.Link.Url))).ToList();
         return Results.Ok(new PagedResponse<AdminLink>(items, page, pageSize, total));
     }
 
@@ -183,7 +198,7 @@ public static class AdminEndpoints
 
     private const int DetailsPerLink = 5;
 
-    private static async Task<IResult> ListReports(AppDbContext db, ShortUrlBuilder urls, int page = 1, int pageSize = 20)
+    private static async Task<IResult> ListReports(AppDbContext db, ShortUrlBuilder urls, BlockedSites blocked, int page = 1, int pageSize = 20)
     {
         if (PagingProblem(page, pageSize) is { } problem) return problem;
 
@@ -216,7 +231,7 @@ public static class AdminEndpoints
         var items = rows.Select(r => new AdminReport(
             r.Code, urls.For(r.Code), r.Url, r.Owner, r.Anonymous, r.g.Open,
             new ReasonCounts(r.g.Phishing, r.g.Malware, r.g.Spam, r.g.Open - r.g.Phishing - r.g.Malware - r.g.Spam),
-            r.g.Latest, detailsByLink.GetValueOrDefault(r.g.LinkId, [])))
+            r.g.Latest, detailsByLink.GetValueOrDefault(r.g.LinkId, []), blocked.IsBlockedUrl(r.Url)))
             .ToList();
         return Results.Ok(new PagedResponse<AdminReport>(items, page, pageSize, total));
     }
@@ -259,6 +274,70 @@ public static class AdminEndpoints
 
         await db.SaveChangesAsync();
         // Every link of this account changes status, so forget what the redirects have remembered.
+        cache.Clear();
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> ListBlockedSites(AppDbContext db, BlockedSites sites)
+    {
+        var items = await (from b in db.BlockedSites.AsNoTracking()
+                           join u in db.Users on b.BlockedByUserId equals u.Id into admins
+                           from u in admins.DefaultIfEmpty()
+                           orderby b.CreatedAt descending, b.Id descending
+                           select new BlockedSiteItem(b.Id, b.Host, b.Reason, b.CreatedAt, u == null ? null : u.Name))
+            .ToListAsync();
+        return Results.Ok(new BlockedSitesResponse(items, sites.ConfiguredHosts()));
+    }
+
+    private static async Task<IResult> BlockSite(BlockSiteRequest? request, HttpContext http, AppDbContext db, BlockedSites sites,
+        ShortUrlBuilder urls, TimeProvider time, RedirectCache cache)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (BlockedSites.HostProblem(request?.Site, out var host) is { } hostProblem) errors["site"] = [hostProblem];
+        var reason = request?.Reason?.Trim();
+        if (reason is { Length: > 0 } && (reason.Length > BlockedSite.MaxReasonLength || LinkRules.HasUnsafeCharacters(reason)))
+            errors["reason"] = [$"The reason can be at most {BlockedSite.MaxReasonLength} characters, without control characters."];
+        // Blocking the shortener's own name would only break its pages and redirects.
+        if (errors.Count == 0 && urls.IsSelf(new Uri("https://" + host)))
+            errors["site"] = ["That is this server's own address, so it can't be blocked."];
+        if (errors.Count > 0) return Results.ValidationProblem(errors);
+
+        if (sites.IsBlockedHost(host))
+            return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "That site is already blocked.");
+        if (await db.BlockedSites.CountAsync() >= BlockedSite.MaxSites)
+            return Results.Problem(statusCode: StatusCodes.Status409Conflict,
+                title: $"You can block up to {BlockedSite.MaxSites} sites here. Unblock one first, or block a parent site instead.");
+
+        var admin = Caller.From(http).AccountId;
+        var row = new BlockedSite
+        {
+            Host = host,
+            Reason = string.IsNullOrEmpty(reason) ? null : reason,
+            CreatedAt = time.GetUtcNow().UtcDateTime,
+            BlockedByUserId = admin,
+        };
+        db.BlockedSites.Add(row);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Two admins blocked the same site at once: the unique index let one through.
+            return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "That site is already blocked.");
+        }
+        await sites.ReloadAsync();
+        // Redirects have remembered these links as working; the block applies at once.
+        cache.Clear();
+
+        var name = admin is { } id ? await db.Users.Where(u => u.Id == id).Select(u => u.Name).FirstOrDefaultAsync() : null;
+        return Results.Created($"/api/admin/blocked-sites/{row.Id}", new BlockedSiteItem(row.Id, row.Host, row.Reason, row.CreatedAt, name));
+    }
+
+    private static async Task<IResult> UnblockSite(int id, AppDbContext db, BlockedSites sites, RedirectCache cache)
+    {
+        if (await db.BlockedSites.Where(b => b.Id == id).ExecuteDeleteAsync() == 0) return Results.NotFound();
+        await sites.ReloadAsync();
         cache.Clear();
         return Results.NoContent();
     }

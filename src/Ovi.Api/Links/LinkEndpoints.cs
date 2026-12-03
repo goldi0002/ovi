@@ -92,7 +92,7 @@ public static class LinkEndpoints
         var pub = app.MapGroup("/").WithTags("Public").RequireRateLimiting(RateLimits.Redirect);
 
         pub.MapGet("/" + CodeRoute, async (string code, HttpRequest request, AppDbContext db, TimeProvider time,
-            IConfiguration config, ClickRecorder recorder, RedirectCache cache, ILogger<Link> log) =>
+            BlockedSites blocked, ClickRecorder recorder, RedirectCache cache, ILogger<Link> log) =>
         {
             var now = time.GetUtcNow().UtcDateTime;
             var cached = cache.Get(code);
@@ -118,7 +118,7 @@ public static class LinkEndpoints
             }
             if (link is null) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.NotFound, Results.NotFound());
             if (link.IsExpired(now)) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Expired, Expired());
-            if (ownerBlocked || LinkRules.IsBlockedUrl(link.Url, config))
+            if (ownerBlocked || blocked.IsBlockedUrl(link.Url))
                 return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Disabled, Disabled());
 
             var (device, browser) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
@@ -153,12 +153,12 @@ public static class LinkEndpoints
         .Produces(StatusCodes.Status410Gone)
         .Produces(StatusCodes.Status429TooManyRequests);
 
-        pub.MapGet("/" + CodeRoute + "/qr", async (string code, AppDbContext db, ShortUrlBuilder urls, TimeProvider time, IConfiguration config) =>
+        pub.MapGet("/" + CodeRoute + "/qr", async (string code, AppDbContext db, ShortUrlBuilder urls, TimeProvider time, BlockedSites blocked) =>
         {
             var link = await db.Links.AsNoTracking().FirstOrDefaultAsync(l => l.Code == code);
             if (link is null) return Results.NotFound();
             if (link.IsExpired(time.GetUtcNow().UtcDateTime)) return Expired();
-            if (await UnavailableAsync(db, link, config)) return Disabled();
+            if (await UnavailableAsync(db, link, blocked)) return Disabled();
 
             using var data = QRCodeGenerator.GenerateQrCode(urls.For(link.Code), QRCodeGenerator.ECCLevel.M);
             var png = new PngByteQRCode(data).GetGraphic(10);
@@ -177,8 +177,8 @@ public static class LinkEndpoints
     /// Links stop working when their site is on the blocklist (including links made before it was blocked) or their
     /// owner is suspended, so an admin can stop abuse in one step.
     /// </summary>
-    private static async Task<bool> UnavailableAsync(AppDbContext db, Link link, IConfiguration config) =>
-        LinkRules.IsBlockedUrl(link.Url, config) ||
+    private static async Task<bool> UnavailableAsync(AppDbContext db, Link link, BlockedSites blocked) =>
+        blocked.IsBlockedUrl(link.Url) ||
         (link.OwnerId is { } owner && await db.Users.AnyAsync(u => u.Id == owner && u.BlockedAt != null));
 
     private static IResult Disabled() =>
@@ -306,7 +306,7 @@ public static class LinkEndpoints
     }
 
     private static async Task<IResult> CreateLink(
-        CreateLinkRequest? request, HttpContext http, AppDbContext db, ShortUrlBuilder urls, TimeProvider time, IConfiguration config,
+        CreateLinkRequest? request, HttpContext http, AppDbContext db, ShortUrlBuilder urls, TimeProvider time, BlockedSites blocked,
         CodeSource codeSource, IUrlThreatCheck threats)
     {
         if (request is null)
@@ -317,7 +317,7 @@ public static class LinkEndpoints
         var now = time.GetUtcNow().UtcDateTime;
         var errors = new Dictionary<string, string[]>();
 
-        if (LinkRules.UrlProblem(request.Url, urls, config, out var uri) is { } urlProblem)
+        if (LinkRules.UrlProblem(request.Url, urls, blocked, out var uri) is { } urlProblem)
             errors["url"] = [urlProblem];
 
         var code = request.CustomCode?.Trim();
@@ -374,7 +374,7 @@ public static class LinkEndpoints
     /// </summary>
     private static async Task<IResult> CreateLinks(
         BulkCreateLinksRequest? request, HttpContext http, AppDbContext db, ShortUrlBuilder urls, TimeProvider time,
-        IConfiguration config, CreateBudget budget, CodeSource codeSource, IUrlThreatCheck threats)
+        BlockedSites blocked, CreateBudget budget, CodeSource codeSource, IUrlThreatCheck threats)
     {
         var caller = Caller.From(http);
         if (!caller.SignedIn)
@@ -405,7 +405,7 @@ public static class LinkEndpoints
         for (var i = 0; i < rows.Count; i++)
         {
             var urlKey = usingItems ? $"items[{i}].url" : $"urls[{i}]";
-            if (LinkRules.UrlProblem(rows[i].Url, urls, config, out var uri) is { } urlProblem)
+            if (LinkRules.UrlProblem(rows[i].Url, urls, blocked, out var uri) is { } urlProblem)
                 errors[urlKey] = [urlProblem];
             else
                 uris[i] = uri!;
@@ -527,7 +527,7 @@ public static class LinkEndpoints
     /// </summary>
     private static async Task<IResult> UpdateLink(
         string code, UpdateLinkRequest? request, HttpContext http, AppDbContext db, ShortUrlBuilder urls, TimeProvider time,
-        IConfiguration config, IUrlThreatCheck threats, RedirectCache cache)
+        BlockedSites blocked, IUrlThreatCheck threats, RedirectCache cache)
     {
         if (Caller.From(http) is not { SignedIn: true } caller) return SignInRequired();
         if (request is null || (request.Url is null && request.ExpiresAt is null && !request.ClearExpiry))
@@ -543,7 +543,7 @@ public static class LinkEndpoints
         var errors = new Dictionary<string, string[]>();
 
         Uri? uri = null;
-        if (request.Url is not null && LinkRules.UrlProblem(request.Url, urls, config, out uri) is { } urlProblem)
+        if (request.Url is not null && LinkRules.UrlProblem(request.Url, urls, blocked, out uri) is { } urlProblem)
             errors["url"] = [urlProblem];
 
         var expiresAt = request.ExpiresAt?.UtcDateTime;

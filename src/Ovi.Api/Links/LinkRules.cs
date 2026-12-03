@@ -28,7 +28,7 @@ public static class LinkRules
     /// Checks a destination typed by a person (when a link is made or changed). Returns why it can't be used, or null
     /// with <paramref name="uri"/> set to the URL to store (as <see cref="Uri.AbsoluteUri"/>).
     /// </summary>
-    public static string? UrlProblem(string? url, ShortUrlBuilder urls, IConfiguration config, out Uri? uri)
+    public static string? UrlProblem(string? url, ShortUrlBuilder urls, BlockedSites blocked, out Uri? uri)
     {
         uri = null;
         var rawUrl = url?.Trim();
@@ -53,7 +53,7 @@ public static class LinkRules
             return "URLs with a user name or password in them can't be shortened.";
         if (urls.IsSelf(parsed))
             return "That URL is already an Ovi link.";
-        if (IsBlockedHost(parsed.IdnHost, config))
+        if (blocked.IsBlockedHost(parsed.IdnHost))
             return "Links to this site can't be created.";
         uri = parsed;
         return null;
@@ -79,23 +79,6 @@ public static class LinkRules
                 : $"The expiry date can be at most {MaxExpiryYears} years away.";
         return null;
     }
-
-    /// <summary>
-    /// Hosts that can't be shortened (configured as <c>Links:BlockedHosts</c>, comma-separated), e.g. to stop a spammer's
-    /// domain. A blocked host also blocks its subdomains.
-    /// </summary>
-    public static bool IsBlockedHost(string host, IConfiguration config)
-    {
-        var normalized = NormalizeHost(host);
-        return (config["Links:BlockedHosts"] ?? "")
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(NormalizeHost)
-            .Any(b => b.Length > 0 && (normalized == b || normalized.EndsWith("." + b, StringComparison.Ordinal)));
-    }
-
-    /// <summary>True if the stored URL's host is blocked (also used at redirect time, so blocking applies to old links).</summary>
-    public static bool IsBlockedUrl(string url, IConfiguration config) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && IsBlockedHost(uri.IdnHost, config);
 
     /// <summary>
     /// True when a URL contains control characters or bidi overrides. Browsers strip the control characters (so a stored

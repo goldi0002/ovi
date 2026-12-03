@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { isExpired, type AdminReport, type AdminUser, type ApiKeyInfo, type BioPage, type BioPageInput, type Link, type LinkStats, type Profile, type Provider, type Session } from "../api";
+import { isExpired, type AdminReport, type BlockedSite, type AdminUser, type ApiKeyInfo, type BioPage, type BioPageInput, type Link, type LinkStats, type Profile, type Provider, type Session } from "../api";
 
 export function link(overrides: Partial<Link> = {}): Link {
   const code = overrides.code ?? "abc1234";
@@ -60,7 +60,10 @@ interface FakeOptions {
   /** Make POST /api/links/bulk answer 429, as when the create budget is used up. */
   bulkRateLimited?: boolean;
   /** Open reports the admin sees (grouped by link). */
-  reports?: AdminReport[];
+  reports?: Omit<AdminReport, "siteBlocked">[];
+  /** Sites already blocked from the dashboard, and the ones the Links__BlockedHosts setting blocks. */
+  blockedSites?: BlockedSite[];
+  configuredBlockedHosts?: string[];
   /** The signed-in user's personal API keys. */
   apiKeys?: ApiKeyInfo[];
   /** The signed-in user's link-in-bio page (a made one, or none). */
@@ -92,6 +95,8 @@ export function fakeApi({
   users = [],
   bulkRateLimited = false,
   reports = [],
+  blockedSites = [],
+  configuredBlockedHosts = [],
   apiKeys = [],
   bio = null,
 }: FakeOptions = {}) {
@@ -103,6 +108,16 @@ export function fakeApi({
   const accounts = [...users];
   const state = { user, bulkRateLimited };
   const openReports = [...reports];
+  const blocked = [...blockedSites];
+  let nextBlockedId = 900;
+  const isSiteBlocked = (target: string) => {
+    try {
+      const host = new URL(target).hostname;
+      return blocked.some((b) => host === b.host || host.endsWith(`.${b.host}`)) || configuredBlockedHosts.some((h) => host === h || host.endsWith(`.${h}`));
+    } catch {
+      return false;
+    }
+  };
   const submitted: { link: string; reason: string; details?: string }[] = [];
   let bulkCount = 0;
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -280,11 +295,35 @@ export function fakeApi({
         const owner = url.searchParams.get("owner") ?? "";
         const rows = store
           .filter((l) => !q || l.code.toLowerCase().includes(q) || l.url.toLowerCase().includes(q))
-          .map((l, i) => ({ link: l, owner: i === 0 ? { id: 1, name: "Ada Lovelace", email: "ada@example.com" } : null, anonymous: i !== 0 }))
+          .map((l, i) => ({ link: l, owner: i === 0 ? { id: 1, name: "Ada Lovelace", email: "ada@example.com" } : null, anonymous: i !== 0, siteBlocked: isSiteBlocked(l.url) }))
           .filter((r) => !owner || (owner === "anonymous" ? r.anonymous : owner === "apikey" ? false : r.owner?.id === Number(owner)));
         return page(rows);
       }
-      if (url.pathname === "/api/admin/reports") return page(openReports);
+      if (url.pathname === "/api/admin/reports") return page(openReports.map((r) => ({ ...r, siteBlocked: isSiteBlocked(r.url) })));
+      if (url.pathname === "/api/admin/blocked-sites") {
+        if (method === "GET") return json(200, { items: blocked, configuredHosts: configuredBlockedHosts });
+        const body = JSON.parse(String(init.body ?? "{}")) as { site?: string; reason?: string | null };
+        const typed = (body.site ?? "").trim().toLowerCase();
+        let host = "";
+        try {
+          host = new URL(typed.includes("://") ? typed : `https://${typed}`).hostname;
+        } catch {
+          // Not a name: answered below.
+        }
+        if (!host.includes(".")) return json(400, { errors: { site: ["That isn't a site name. Use a name such as evil.example (letters, digits, dots and hyphens)."] } });
+        if (blocked.some((b) => host === b.host || host.endsWith(`.${b.host}`)) || configuredBlockedHosts.includes(host))
+          return json(409, { title: "That site is already blocked." });
+        const made: BlockedSite = { id: nextBlockedId++, host, reason: body.reason ?? null, createdAt: "2026-12-03T12:00:00Z", blockedBy: "Grace Hopper" };
+        blocked.unshift(made);
+        return json(201, made);
+      }
+      const unblock = url.pathname.match(/^\/api\/admin\/blocked-sites\/(\d+)$/);
+      if (method === "DELETE" && unblock) {
+        const at = blocked.findIndex((b) => b.id === Number(unblock[1]));
+        if (at < 0) return json(404, { title: "Not Found" });
+        blocked.splice(at, 1);
+        return json(204, undefined);
+      }
       const resolve = url.pathname.match(/^\/api\/admin\/reports\/([^/]+)\/resolve$/);
       if (method === "POST" && resolve) {
         const at = openReports.findIndex((r) => r.code === resolve[1]);
@@ -362,5 +401,5 @@ export function fakeApi({
     return json(404, { title: "Not Found" });
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { fetchMock, store, state, accounts, submitted, openReports, keys, deletedAccounts, bioState };
+  return { fetchMock, store, state, accounts, submitted, openReports, blocked, keys, deletedAccounts, bioState };
 }
