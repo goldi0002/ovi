@@ -20,10 +20,16 @@ export const EXPIRIES = [
 export function parseServer(text) {
   let url;
   try {
-    url = new URL(String(text ?? "").trim());
+    const typed = String(text ?? "").trim();
+    // Browsers differ on odd input (Chrome turns spaces in a host name into %20 instead of failing), so refuse it here.
+    if (/\s/.test(typed)) return new Error("Enter the server's web address, such as https://getovi.link.");
+    // "getovi.link" is read as https://getovi.link. A scheme the user typed is kept, so http:// is still refused.
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`);
   } catch {
     return new Error("Enter the server's web address, such as https://getovi.link.");
   }
+  if (!/^(\[[0-9a-f:.]+\]|[a-z0-9]([a-z0-9.-]*[a-z0-9])?)$/i.test(url.hostname))
+    return new Error("Enter the server's web address, such as https://getovi.link.");
   const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (url.protocol !== "https:" && !(url.protocol === "http:" && local))
     return new Error(url.protocol === "http:"

@@ -7,8 +7,10 @@ test("parseServer accepts https and local http only, as just an origin", () => {
   assert.equal(parseServer("  https://getovi.link/ "), "https://getovi.link");
   assert.equal(parseServer("http://localhost:5080"), "http://localhost:5080");
   assert.equal(parseServer("http://127.0.0.1:5080/"), "http://127.0.0.1:5080");
-  for (const bad of ["http://example.com", "ftp://example.com", "getovi.link", "", null,
-    "https://example.com/path", "https://example.com/?a=1", "https://example.com/#x", "https://user:pw@example.com", "javascript:alert(1)"])
+  assert.equal(parseServer("getovi.link"), "https://getovi.link");
+  assert.equal(parseServer("self.example.org:8443"), "https://self.example.org:8443");
+  for (const bad of ["http://example.com", "ftp://example.com", "", null, "not a url", "javascript:alert(1)", "https://",
+    "https://example.com/path", "https://example.com/?a=1", "https://example.com/#x", "https://user:pw@example.com"])
     assert.ok(parseServer(bad) instanceof Error, `should reject ${bad}`);
 });
 
