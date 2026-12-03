@@ -52,6 +52,7 @@ nav:
       - Deploy to Render: render.md
       - Using Ovi: using-ovi.md
       - Command-line tool: cli.md
+      - Browser extension: extension.md
   - Run it:
       - Configuration: configuration.md
       - Sign-in with Google and GitHub: sign-in.md
@@ -79,6 +80,7 @@ nav:
       - Product specs:
           - Bulk shortening: product/bulk-shortening.md
           - Command-line tool: product/cli.md
+          - Browser extension: product/extension.md
       - Decisions:
           - "0001 Agent team": decisions/0001-agent-team.md
           - "0002 Bulk link creation": decisions/0002-bulk-link-creation.md

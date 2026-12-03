@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { errorText, expiryValue, isShortenable, originPattern, parseServer, shorten } from "../lib.js";
+
+test("parseServer accepts https and local http only, as just an origin", () => {
+  assert.equal(parseServer("https://getovi.link"), "https://getovi.link");
+  assert.equal(parseServer("  https://getovi.link/ "), "https://getovi.link");
+  assert.equal(parseServer("http://localhost:5080"), "http://localhost:5080");
+  assert.equal(parseServer("http://127.0.0.1:5080/"), "http://127.0.0.1:5080");
+  for (const bad of ["http://example.com", "ftp://example.com", "getovi.link", "", null,
+    "https://example.com/path", "https://example.com/?a=1", "https://example.com/#x", "https://user:pw@example.com", "javascript:alert(1)"])
+    assert.ok(parseServer(bad) instanceof Error, `should reject ${bad}`);
+});
+
+test("originPattern", () => assert.equal(originPattern("https://x.test:8443"), "https://x.test:8443/*"));
+
+test("isShortenable allows web pages only", () => {
+  assert.ok(isShortenable("https://example.com/a?b=1"));
+  assert.ok(isShortenable("http://example.com"));
+  for (const bad of ["chrome://extensions", "about:blank", "file:///etc/passwd", "moz-extension://x/y", "", undefined, "not a url"])
+    assert.ok(!isShortenable(bad), `should refuse ${bad}`);
+});
+
+test("expiryValue", () => {
+  const now = new Date("2026-12-03T10:00:00Z");
+  assert.equal(expiryValue(null, now), null);
+  assert.equal(expiryValue(7, now), "2026-12-10T10:00:00.000Z");
+});
+
+test("errorText uses the server's reasons, then the status", () => {
+  assert.equal(errorText(400, { errors: { url: ["That URL isn't allowed."] } }), "That URL isn't allowed.");
+  assert.equal(errorText(400, { errors: { customCode: ["Taken."] } }), "customCode: Taken.");
+  assert.equal(errorText(409, { title: "Nope" }), "Nope");
+  assert.equal(errorText(500, null), "The server answered 500.");
+  assert.equal(errorText(401, null), "The server answered 401. Check your API key in Settings.");
+  assert.equal(errorText(429, { title: "Slow down" }, 12), "Slow down Try again in 12 s.");
+});
+
+const settings = { server: "https://getovi.link", key: "ovi_secret" };
+const reply = (status, body, headers = {}) => ({ ok: status >= 200 && status < 300, status, json: async () => body, headers: new Headers(headers) });
+
+test("shorten sends the key only as a header, with no cookies and no redirects", async () => {
+  let seen;
+  const fetchFn = async (url, init) => { seen = { url, init }; return reply(201, { code: "abc", shortUrl: "https://getovi.link/abc" }); };
+  const result = await shorten(fetchFn, settings, "https://example.com/long", { customCode: "abc", days: 7 }, new Date("2026-12-03T10:00:00Z"));
+  assert.deepEqual(result, { shortUrl: "https://getovi.link/abc", code: "abc" });
+  assert.equal(seen.url, "https://getovi.link/api/links");
+  assert.equal(seen.init.method, "POST");
+  assert.equal(seen.init.headers["X-Api-Key"], "ovi_secret");
+  assert.equal(seen.init.credentials, "omit");
+  assert.equal(seen.init.redirect, "error");
+  assert.deepEqual(JSON.parse(seen.init.body), { url: "https://example.com/long", customCode: "abc", expiresAt: "2026-12-10T10:00:00.000Z" });
+  assert.ok(!seen.url.includes("ovi_secret") && !seen.init.body.includes("ovi_secret"));
+});
+
+test("shorten leaves out an empty code and no expiry", async () => {
+  let body;
+  await shorten(async (_u, init) => { body = JSON.parse(init.body); return reply(201, { code: "a", shortUrl: "https://getovi.link/a" }); }, settings, "https://e.com");
+  assert.deepEqual(body, { url: "https://e.com" });
+});
+
+test("shorten turns refusals and failures into readable errors", async () => {
+  await assert.rejects(shorten(async () => reply(400, { errors: { url: ["Bad."] } }), settings, "x"), { message: "Bad." });
+  await assert.rejects(shorten(async () => reply(401, null), settings, "x"), /Check your API key/);
+  await assert.rejects(shorten(async () => reply(429, { title: "Slow" }, { "Retry-After": "30" }), settings, "x"), { message: "Slow Try again in 30 s." });
+  await assert.rejects(shorten(async () => { throw new TypeError("boom: ovi_secret"); }, settings, "x"),
+    (e) => e.message === "Can't reach getovi.link. Check the address and your connection." && !e.message.includes("ovi_secret"));
+  await assert.rejects(shorten(async () => reply(200, { hello: 1 }), settings, "x"), /isn't what Ovi sends|wasn't what Ovi sends/);
+});

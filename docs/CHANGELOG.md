@@ -2,6 +2,10 @@
 
 User-facing changes to Ovi, newest first.
 
+## Unreleased
+
+- **A browser extension.** Click the Ovi button on any web page, then **Shorten and copy**: the short link is on your clipboard. It works in Chrome, Edge, Brave and Firefox 115 or newer, with getovi.link or your own server, and uses a personal API key like the command-line tool (the key is checked before it is saved, kept only in that browser and sent only to your server). A custom code and an expiry are under **Options**. It asks for very little: `activeTab`, `storage` and getovi.link, plus your own server if you set one, and it has no background script, no content scripts, no analytics and no code from the internet. It accepts only `https://` servers (plus localhost), sends no cookies and never follows a redirect with your key. Each release attaches `ovi-extension.zip`, built and checked by CI (which fails if the manifest asks for more permissions) and listed in `SHA256SUMS`. It isn't in the browser stores yet, so you load it from the zip. The server is unchanged. See [Browser extension](extension.md).
+
 ## 1.0.1 — 2026-12-02
 
 - **Admin search on phones.** On the admin dashboard's Users and Links tabs, the search box shrank to the width of its magnifier icon on a phone, the Search button hung off the edge of the screen and the page scrolled sideways. The search now takes its own full-width line on a phone and sits beside the heading from tablet width up. Browser only; no API or database change.
