@@ -16,7 +16,7 @@ Pin the Ovi button to the toolbar if you like.
 
 ## Set up
 
-Open the popup and enter your key. The server is `https://getovi.link` unless you change it. **Save** checks the key against the server and saves it only if the server accepts it. The browser asks once to let the extension talk to that server; allow it.
+Open the popup and enter your key. The server is `https://getovi.link` unless you change it. **Save** checks the key against the server and saves it only if the server answers as an Ovi server and accepts the key, so a mistyped address or key isn't kept. If you've tried too many times, it says how long to wait. The browser asks once to let the extension talk to that server; allow it.
 
 The key is kept in this browser (`storage.local`, not synced to your other devices) and is sent only to your server, in the `X-Api-Key` header. **Settings → Remove key** deletes it.
 

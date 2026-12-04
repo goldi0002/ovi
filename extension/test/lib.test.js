@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { errorText, expiryValue, isShortenable, originPattern, parseServer, shorten } from "../lib.js";
+import { checkKey, errorText, expiryValue, isShortenable, originPattern, parseServer, shorten } from "../lib.js";
 
 test("parseServer accepts https and local http only, as just an origin", () => {
   assert.equal(parseServer("https://getovi.link"), "https://getovi.link");
@@ -68,4 +68,31 @@ test("shorten turns refusals and failures into readable errors", async () => {
   await assert.rejects(shorten(async () => { throw new TypeError("boom: ovi_secret"); }, settings, "x"),
     (e) => e.message === "Can't reach getovi.link. Check the address and your connection." && !e.message.includes("ovi_secret"));
   await assert.rejects(shorten(async () => reply(200, { hello: 1 }), settings, "x"), /isn't what Ovi sends|wasn't what Ovi sends/);
+});
+
+test("checkKey accepts an Ovi server that takes the key, asking safely", async () => {
+  let seen;
+  await checkKey(async (url, init) => { seen = { url, init }; return reply(200, { items: [], page: 1, pageSize: 1, total: 0 }); }, settings);
+  assert.equal(seen.url, "https://getovi.link/api/links?pageSize=1");
+  assert.equal(seen.init.headers["X-Api-Key"], "ovi_secret");
+  assert.equal(seen.init.credentials, "omit");
+  assert.equal(seen.init.redirect, "error");
+  assert.ok(!seen.url.includes("ovi_secret"));
+});
+
+test("checkKey refuses a server that answers 200 but isn't Ovi", async () => {
+  for (const body of [null, { hello: 1 }, { items: [] }, { items: "x", total: 0 }, []])
+    await assert.rejects(checkKey(async () => reply(200, body), settings), { message: "getovi.link didn't answer like an Ovi server. Check the address." });
+  // An HTML page: json() throws.
+  await assert.rejects(checkKey(async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError("<"); }, headers: new Headers() }), settings),
+    /didn't answer like an Ovi server/);
+});
+
+test("checkKey explains refusals, including how long to wait", async () => {
+  await assert.rejects(checkKey(async () => reply(401, { title: "Unauthorized" }), settings), { message: "getovi.link rejected that key." });
+  await assert.rejects(checkKey(async () => reply(429, { title: "Too many requests" }, { "Retry-After": "20" }), settings),
+    { message: "Too many requests Try again in 20 s." });
+  await assert.rejects(checkKey(async () => reply(429, null), settings), { message: "The server answered 429." });
+  await assert.rejects(checkKey(async () => reply(500, null), settings), { message: "The server answered 500." });
+  await assert.rejects(checkKey(async () => { throw new TypeError("ovi_secret"); }, settings), { message: "Can't reach getovi.link. Check the address." });
 });

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Ovi: shorten this page",
   "short_name": "Ovi",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Shorten the page you're on with Ovi (getovi.link or your own server) and copy the short link. Uses your personal API key. No analytics.",
   "homepage_url": "https://goldi0002.github.io/ovi/extension/",
   "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
