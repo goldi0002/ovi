@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER, EXPIRIES, errorText, isShortenable, originPattern, parseServer, shorten } from "./lib.js";
+import { DEFAULT_SERVER, EXPIRIES, checkKey, isShortenable, originPattern, parseServer, shorten } from "./lib.js";
 
 // Chrome and Firefox both offer promises here: `browser` in Firefox, `chrome` in Chrome.
 const api = globalThis.browser ?? globalThis.chrome;
@@ -113,19 +113,11 @@ $("settings").addEventListener("submit", async (event) => {
   say(status, "Checking the key…");
   try {
     if (!(await allowServer(server))) return say(status, `Allow access to ${new URL(server).host} so the key can be checked.`, "error");
-    // Check it before saving, so a typo isn't kept.
-    let response;
+    // Check it before saving, so a typo in the key or the address isn't kept.
     try {
-      response = await fetch(`${server}/api/links?pageSize=1`, {
-        headers: { "X-Api-Key": key, Accept: "application/json" },
-        credentials: "omit", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer",
-      });
-    } catch {
-      return say(status, `Can't reach ${new URL(server).host}. Check the address.`, "error");
-    }
-    if (!response.ok) {
-      const body = await response.json().catch(() => null);
-      return say(status, response.status === 401 ? `${new URL(server).host} rejected that key.` : errorText(response.status, body), "error");
+      await checkKey(fetch, { server, key });
+    } catch (error) {
+      return say(status, error.message, "error");
     }
     await api.storage.local.set({ server, key });
     settings = { server, key };

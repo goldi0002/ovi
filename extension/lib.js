@@ -76,6 +76,40 @@ export function errorText(status, body, retryAfter) {
   return lines.join(" ");
 }
 
+/** The request options every call to the server uses: no cookies, no redirects (so the key can't be passed on), no cache. */
+const SAFE = { credentials: "omit", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer" };
+
+/** Seconds from a Retry-After header, or undefined. */
+function retryAfter(response) {
+  const seconds = Number.parseInt(response.headers?.get?.("Retry-After") ?? "", 10);
+  return Number.isFinite(seconds) ? seconds : undefined;
+}
+
+/**
+ * Checks a key before it is saved, by asking the server for one link. Resolves when the server is an Ovi server that
+ * accepts the key; otherwise throws an Error whose message is fit to show. A server that answers 200 with something
+ * other than Ovi's link list is refused, so a mistyped address isn't saved.
+ */
+export async function checkKey(fetchFn, { server, key }) {
+  const host = new URL(server).host;
+  let response;
+  try {
+    response = await fetchFn(`${server}/api/links?pageSize=1`, { headers: { "X-Api-Key": key, Accept: "application/json" }, ...SAFE });
+  } catch {
+    throw new Error(`Can't reach ${host}. Check the address.`);
+  }
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    // Not JSON: handled below.
+  }
+  if (response.status === 401) throw new Error(`${host} rejected that key.`);
+  if (!response.ok) throw new Error(errorText(response.status, data, retryAfter(response)));
+  if (!data || !Array.isArray(data.items) || typeof data.total !== "number")
+    throw new Error(`${host} didn't answer like an Ovi server. Check the address.`);
+}
+
 /**
  * Shortens one URL. The key goes in the X-Api-Key header and nowhere else, cookies are not sent, and a
  * redirect is an error, so the key can't be handed to another site. Returns { shortUrl, code } or throws an Error
@@ -93,10 +127,7 @@ export async function shorten(fetchFn, { server, key }, url, { customCode, days 
       method: "POST",
       headers: { "X-Api-Key": key, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body),
-      credentials: "omit",
-      redirect: "error",
-      cache: "no-store",
-      referrerPolicy: "no-referrer",
+      ...SAFE,
     });
   } catch {
     throw new Error(`Can't reach ${new URL(server).host}. Check the address and your connection.`);
@@ -108,10 +139,7 @@ export async function shorten(fetchFn, { server, key }, url, { customCode, days 
   } catch {
     // Not JSON: errorText falls back to the status.
   }
-  if (!response.ok) {
-    const retry = Number.parseInt(response.headers?.get?.("Retry-After") ?? "", 10);
-    throw new Error(errorText(response.status, data, Number.isFinite(retry) ? retry : undefined));
-  }
+  if (!response.ok) throw new Error(errorText(response.status, data, retryAfter(response)));
   if (!data || typeof data.shortUrl !== "string") throw new Error("The server's answer wasn't what Ovi sends. Is the address an Ovi server?");
   return { shortUrl: data.shortUrl, code: data.code };
 }
