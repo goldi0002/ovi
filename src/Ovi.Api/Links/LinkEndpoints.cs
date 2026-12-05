@@ -118,7 +118,7 @@ public static class LinkEndpoints
             }
             if (link is null) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.NotFound, Results.NotFound());
             if (link.IsExpired(now)) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Expired, Expired());
-            if (ownerBlocked || blocked.IsBlockedUrl(link.Url))
+            if (ownerBlocked || blocked.IsBlockedUrl(link.Url) || !LinkRules.IsWebUrl(link.Url))
                 return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Disabled, Disabled());
 
             var (device, browser) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
@@ -175,10 +175,10 @@ public static class LinkEndpoints
 
     /// <summary>
     /// Links stop working when their site is on the blocklist (including links made before it was blocked) or their
-    /// owner is suspended, so an admin can stop abuse in one step.
+    /// owner is suspended, so an admin can stop abuse in one step. A stored URL that isn't http or https is never served.
     /// </summary>
     private static async Task<bool> UnavailableAsync(AppDbContext db, Link link, BlockedSites blocked) =>
-        blocked.IsBlockedUrl(link.Url) ||
+        blocked.IsBlockedUrl(link.Url) || !LinkRules.IsWebUrl(link.Url) ||
         (link.OwnerId is { } owner && await db.Users.AnyAsync(u => u.Id == owner && u.BlockedAt != null));
 
     private static IResult Disabled() =>

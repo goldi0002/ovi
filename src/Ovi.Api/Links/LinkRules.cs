@@ -21,6 +21,14 @@ public static class LinkRules
     public static string RedirectTarget(string url) =>
         url.Any(c => c > '\u007F') && Uri.TryCreate(url, UriKind.Absolute, out var uri) ? WithAsciiHost(uri).AbsoluteUri : url;
 
+    /// <summary>
+    /// True when a stored URL is an absolute http or https address, the only kind Ovi redirects to. The API never stores
+    /// anything else, but a row changed outside it (a manual fix, an import, a compromised database) could hold a
+    /// <c>javascript:</c> or <c>data:</c> URL, and a redirect must not pass that on.
+    /// </summary>
+    public static bool IsWebUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
     /// <summary>The furthest ahead an expiry date may be.</summary>
     public const int MaxExpiryYears = 10;
 
