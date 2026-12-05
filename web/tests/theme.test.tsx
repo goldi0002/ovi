@@ -1,8 +1,8 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { App } from "./App";
-import { ThemeToggle } from "./components/Header";
-import { fakeApi } from "./test/fakeApi";
+import { App } from "@/App";
+import { ThemeToggle } from "@/components/Header";
+import { fakeApi } from "./support/fakeApi";
 
 const root = document.documentElement;
 

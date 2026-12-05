@@ -1,9 +1,9 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { App } from "../App";
-import { fakeApi } from "../test/fakeApi";
-import { PAGES } from "../router";
-import { CONTACT_URL } from "./LegalPage";
+import { App } from "@/App";
+import { fakeApi } from "../support/fakeApi";
+import { PAGES } from "@/router";
+import { CONTACT_URL } from "@/pages/LegalPage";
 
 async function open(path: string, user: Parameters<typeof fakeApi>[0] = { user: null }) {
   fakeApi(user);

@@ -13,7 +13,7 @@ Ovi is built by a team of Claude Code agents: a lead plus eleven teammates. They
 | **db** | Database engineer | `src/Ovi.Api/Data/**`, migrations, query performance | `database-engineer` |
 | **frontend** | Frontend developer | `web/src/**` except `styles.css` | `frontend-dev` |
 | **ux** | UX and accessibility designer | `web/src/styles.css`, `web/index.html`, design review | `ux-designer` |
-| **qa** | QA engineer | `tests/**`, `web/src/**/*.test.*`, end-to-end checks | `qa-engineer` |
+| **qa** | QA engineer | `tests/**`, `web/tests/**`, end-to-end checks | `qa-engineer` |
 | **security** | Security reviewer | Review only; files GitHub issue drafts | `security-reviewer` |
 | **reviewer** | Code reviewer | Review only | `code-reviewer` |
 | **devops** | DevOps engineer | `.github/**`, `Dockerfile`, `render.yaml`, `scripts/**` | `devops-engineer` |

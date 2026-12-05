@@ -1,14 +1,14 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { App } from "./App";
-import { PAGES } from "./router";
-import { fakeApi } from "./test/fakeApi";
+import { App } from "@/App";
+import { PAGES } from "@/router";
+import { fakeApi } from "./support/fakeApi";
 import indexHtml from "../index.html?raw";
 import manifestJson from "../public/manifest.webmanifest?raw";
 import serviceWorker from "../public/sw.js?raw";
 import llms from "../public/llms.txt?raw";
-import { FAQ_ITEMS } from "./components/Faq";
-import { sharedUrl } from "./components/ShortenCard";
+import { FAQ_ITEMS } from "@/components/Faq";
+import { sharedUrl } from "@/components/ShortenCard";
 
 const icons = Object.keys(import.meta.glob("../public/icons/*.png", { query: "?url" })).map((path) => path.replace("../public", ""));
 

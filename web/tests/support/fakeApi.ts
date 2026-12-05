@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { isExpired, type AdminReport, type BlockedSite, type AdminUser, type ApiKeyInfo, type BioPage, type BioPageInput, type Link, type LinkStats, type Profile, type Provider, type Session } from "../api";
+import { isExpired, type AdminReport, type BlockedSite, type AdminUser, type ApiKeyInfo, type BioPage, type BioPageInput, type Link, type LinkStats, type Profile, type Provider, type Session } from "@/api";
 
 export function link(overrides: Partial<Link> = {}): Link {
   const code = overrides.code ?? "abc1234";

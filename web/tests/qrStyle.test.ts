@@ -11,7 +11,7 @@ import {
   readLogo,
   validateStyle,
   type QrStyle,
-} from "./qrStyle";
+} from "@/qrStyle";
 
 const URL_ = "https://ovi.test/abc1234";
 // A 1x1 PNG.

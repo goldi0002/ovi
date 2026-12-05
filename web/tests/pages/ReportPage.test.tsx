@@ -1,8 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { App } from "../App";
-import type { AdminReport } from "../api";
-import { fakeApi, link } from "../test/fakeApi";
+import { App } from "@/App";
+import type { AdminReport } from "@/api";
+import { fakeApi, link } from "../support/fakeApi";
 
 const boss = { name: "Grace Hopper", email: "boss@example.com", provider: "google" as const, isAdmin: true };
 

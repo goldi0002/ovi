@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { OviApi } from "../api";
-import { fakeApi, link } from "../test/fakeApi";
-import { LinksTable } from "./LinksTable";
+import { OviApi } from "@/api";
+import { fakeApi, link } from "../support/fakeApi";
+import { LinksTable } from "@/components/LinksTable";
 
 const past = "2020-01-01T00:00:00Z";
 const future = "2099-01-01T00:00:00Z";

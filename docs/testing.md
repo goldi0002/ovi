@@ -6,7 +6,7 @@ Every behaviour change comes with tests, and a test is never skipped, deleted or
 |---|---|---|---|
 | Backend (`tests/Ovi.Api.Tests`) | MSTest, `WebApplicationFactory`, Testcontainers (real Postgres) | 612 tests (13 of them run the CLI against the real API) | `dotnet test` |
 | Command line (`tests/Ovi.Cli.Tests`) | MSTest with a fake HTTP server, no Docker | 92 tests | `dotnet test tests/Ovi.Cli.Tests` |
-| Web UI (`web/src/**/*.test.tsx`) | Vitest, Testing Library, jsdom | 302 tests in 28 files | `cd web && npm test` |
+| Web UI (`web/tests`) | Vitest, Testing Library, jsdom | 311 tests in 28 files | `cd web && npm test` |
 
 ## Backend
 
@@ -37,6 +37,27 @@ A test needs no setup beyond Docker. If your machine sets `SafeBrowsing__ApiKey`
 ## Web UI
 
 Component and page tests with Testing Library. They mock the API client, so they need neither the API nor a browser. A page's tests cover what a person sees and does: loading, empty and error states, validation messages and the happy path.
+
+## Web UI
+
+The tests live in `web/tests`, apart from the code in `web/src`. The folders inside mirror `src`, so the tests for `src/pages/AdminPage.tsx` are in `tests/pages/AdminPage.test.tsx`; a test that covers several files, or the whole app, sits at the top of `tests/`.
+
+```text
+web/
+  src/                 the app
+  tests/
+    support/
+      setup.ts         loaded before every test file (jest-dom, cleanup, storage reset)
+      fakeApi.ts       a fake HTTP API and sample data: link(), adminUser(), fakeApi()
+    components/        tests for src/components
+    pages/             tests for src/pages
+    *.test.ts(x)       tests for src/*.ts, the whole app (App, pwa, theme) and files outside src (seo, layout)
+```
+
+- Name a test file after what it covers, ending in `.test.ts` or `.test.tsx`. Vitest only runs `tests/**/*.test.{ts,tsx}`.
+- Import the code under test with the `@` alias, which means `src`: `import { App } from "@/App"`. Import test helpers relatively: `import { fakeApi } from "../support/fakeApi"`. The alias is set in `vite.config.ts` and `tsconfig.json`, which must stay in step.
+- Nothing in `src` is a test or a test helper, so the production build contains no test code.
+- `pwa.test.tsx`, `seo.test.ts` and `layout.test.ts` read files that aren't TypeScript (`index.html`, `public/`, `src/styles.css`) to check that the PWA files, the SEO tags and the layout CSS stay consistent.
 
 ## Coverage
 

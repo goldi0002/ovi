@@ -7,6 +7,10 @@ const api = "http://localhost:5080";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // "@/api" means src/api.ts. Tests (in web/tests) use it to import the code they test; keep it in step with tsconfig.json.
+  resolve: {
+    alias: { "@": "/src" }, // Vite reads a leading "/" as the project root
+  },
   server: {
     proxy: {
       "/api": api,
@@ -21,12 +25,12 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
-    setupFiles: ["./src/test/setup.ts"],
+    include: ["tests/**/*.test.{ts,tsx}"],
+    setupFiles: ["./tests/support/setup.ts"],
     // `npm run coverage` prints a summary and writes an HTML report to web/coverage (git-ignored).
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**"],
       reporter: ["text-summary", "html"],
     },
   },

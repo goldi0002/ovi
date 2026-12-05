@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_UTM, hasUtm, withUtm, type UtmValues } from "./utm";
+import { EMPTY_UTM, hasUtm, withUtm, type UtmValues } from "@/utm";
 
 const tags = (over: Partial<UtmValues>): UtmValues => ({ ...EMPTY_UTM, ...over });
 

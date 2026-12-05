@@ -1,6 +1,6 @@
-import { stats } from "./test/fakeApi";
-import { csvCell } from "./csv";
-import { MAX_STATS_DAYS, RANGES, parseRange, statsFileName, statsToCsv } from "./statsExport";
+import { stats } from "./support/fakeApi";
+import { csvCell } from "@/csv";
+import { MAX_STATS_DAYS, RANGES, parseRange, statsFileName, statsToCsv } from "@/statsExport";
 
 describe("parseRange", () => {
   it("accepts the offered ranges", () => {
