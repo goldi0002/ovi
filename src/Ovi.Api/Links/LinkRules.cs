@@ -55,8 +55,46 @@ public static class LinkRules
             return "That URL is already an Ovi link.";
         if (blocked.IsBlockedHost(parsed.IdnHost))
             return "Links to this site can't be created.";
+        // A short link to a router, a local dev server or a cloud metadata address makes the visitor's browser call it.
+        if (!blocked.AllowsPrivateHosts && IsPrivateHost(parsed))
+            return "Links to local or private network addresses can't be shortened.";
         uri = parsed;
         return null;
+    }
+
+    /// <summary>
+    /// True when the URL points at this machine or a private network rather than the public internet: loopback, private,
+    /// link-local (including cloud metadata), carrier-grade NAT, benchmarking, multicast and reserved IP addresses, names
+    /// with no dot ("intranet"), and the local-only names localhost, .localhost, .local, .internal, .lan and .home.arpa.
+    /// </summary>
+    public static bool IsPrivateHost(Uri uri)
+    {
+        // DnsSafeHost drops the brackets around an IPv6 address; Uri has already turned "2130706433" or "0x7f.1" into 127.0.0.1.
+        var host = uri.DnsSafeHost;
+        if (System.Net.IPAddress.TryParse(host, out var ip))
+            return IsPrivateAddress(ip);
+
+        var name = NormalizeHost(host);
+        return !name.Contains('.') ||
+               LocalSuffixes.Any(s => name == s[1..] || name.EndsWith(s, StringComparison.Ordinal));
+    }
+
+    private static readonly string[] LocalSuffixes = [".localhost", ".local", ".internal", ".lan", ".home.arpa"];
+
+    private static bool IsPrivateAddress(System.Net.IPAddress ip)
+    {
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        var b = ip.GetAddressBytes();
+        if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+            return b[0] is 0 or 10 or 127 or >= 224 ||               // "this network", private, loopback, multicast and reserved
+                   (b[0] == 100 && b[1] is >= 64 and <= 127) ||      // carrier-grade NAT
+                   (b[0] == 169 && b[1] == 254) ||                   // link-local, including 169.254.169.254 (cloud metadata)
+                   (b[0] == 172 && b[1] is >= 16 and <= 31) ||       // private
+                   (b[0] == 192 && b[1] == 168) ||                   // private
+                   (b[0] == 192 && b[1] == 0 && b[2] == 0) ||        // IETF protocol assignments
+                   (b[0] == 198 && b[1] is 18 or 19);                // benchmarking
+        return System.Net.IPAddress.IsLoopback(ip) || ip.Equals(System.Net.IPAddress.IPv6None) ||
+               ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6Multicast || ip.IsIPv6UniqueLocal;
     }
 
     /// <summary>The furthest ahead a link's expiry may be set, from <paramref name="utcNow"/>.</summary>
