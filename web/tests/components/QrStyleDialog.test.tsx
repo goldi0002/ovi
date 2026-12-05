@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { link } from "../test/fakeApi";
-import { LinkResult } from "./LinkResult";
+import { link } from "../support/fakeApi";
+import { LinkResult } from "@/components/LinkResult";
 
 const created = link({ code: "docs" });
 

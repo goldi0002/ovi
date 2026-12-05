@@ -1,8 +1,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { App } from "../App";
-import { fakeApi } from "../test/fakeApi";
-import type { BioPage } from "../api";
+import { App } from "@/App";
+import { fakeApi } from "../support/fakeApi";
+import type { BioPage } from "@/api";
 
 const ada = { name: "Ada Lovelace", email: "ada@example.com", provider: "google" as const, isAdmin: false };
 

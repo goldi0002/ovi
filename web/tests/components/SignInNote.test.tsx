@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SignInNote } from "./SignInNote";
+import { SignInNote } from "@/components/SignInNote";
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());

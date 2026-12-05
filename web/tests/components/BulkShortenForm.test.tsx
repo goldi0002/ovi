@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { App } from "../App";
-import { fakeApi, link } from "../test/fakeApi";
+import { App } from "@/App";
+import { fakeApi, link } from "../support/fakeApi";
 
 const ada = { name: "Ada Lovelace", email: "ada@example.com", provider: "google" as const, isAdmin: false };
 

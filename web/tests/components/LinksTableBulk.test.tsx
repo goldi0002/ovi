@@ -1,10 +1,10 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
-import { OviApi } from "../api";
-import * as exporter from "../linksExport";
-import { fakeApi, link } from "../test/fakeApi";
-import { LinksTable } from "./LinksTable";
+import { OviApi } from "@/api";
+import * as exporter from "@/linksExport";
+import { fakeApi, link } from "../support/fakeApi";
+import { LinksTable } from "@/components/LinksTable";
 
 beforeEach(() => window.history.replaceState(null, "", "/links"));
 

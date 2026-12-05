@@ -1,5 +1,5 @@
-import { MAX_BULK_URLS, bulkErrors, csvFileName, lineRange, parseBulkInput, parseUrlLines, parseUrls, toCsv } from "./bulk";
-import { link } from "./test/fakeApi";
+import { MAX_BULK_URLS, bulkErrors, csvFileName, lineRange, parseBulkInput, parseUrlLines, parseUrls, toCsv } from "@/bulk";
+import { link } from "./support/fakeApi";
 
 describe("parseUrls", () => {
   it("trims lines, drops blank ones and keeps order and duplicates", () => {

@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { link } from "../test/fakeApi";
-import { MAX_SHEET_CODES, QrSheet } from "./QrSheet";
+import { link } from "../support/fakeApi";
+import { MAX_SHEET_CODES, QrSheet } from "@/components/QrSheet";
 
 describe("QrSheet", () => {
   it("holds at most one sheet's worth of codes", () => {

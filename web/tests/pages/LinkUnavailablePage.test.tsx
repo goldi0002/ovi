@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { App } from "../App";
+import { App } from "@/App";
 
 function setState(value: string | null) {
   document.head.querySelectorAll('meta[name="ovi-link-state"]').forEach((m) => m.remove());

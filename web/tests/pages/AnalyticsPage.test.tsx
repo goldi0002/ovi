@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { App } from "../App";
-import { fakeApi, link } from "../test/fakeApi";
+import { App } from "@/App";
+import { fakeApi, link } from "../support/fakeApi";
 
 const user = { name: "Ada", email: "ada@example.com", provider: "google" as const, isAdmin: false };
 

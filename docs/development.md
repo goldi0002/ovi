@@ -27,7 +27,7 @@ A React app in [`web/`](https://github.com/goldi0002/ovi/tree/main/web) (Vite, T
 cd web
 npm ci
 npm run dev          # http://localhost:5173
-npm test             # Vitest + Testing Library
+npm test             # Vitest + Testing Library (the tests are in web/tests)
 npm run build        # type-checks, then builds into src/Ovi.Api/wwwroot
 ```
 

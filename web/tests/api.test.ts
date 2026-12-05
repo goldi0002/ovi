@@ -1,5 +1,5 @@
-import { ApiError, OviApi, isExpired } from "./api";
-import { fakeApi, link } from "./test/fakeApi";
+import { ApiError, OviApi, isExpired } from "@/api";
+import { fakeApi, link } from "./support/fakeApi";
 
 describe("OviApi", () => {
   it("sends the API key and returns parsed JSON", async () => {

@@ -1,5 +1,5 @@
-import { link } from "./test/fakeApi";
-import { linksFileName, linksToCsv, shortLinksText } from "./linksExport";
+import { link } from "./support/fakeApi";
+import { linksFileName, linksToCsv, shortLinksText } from "@/linksExport";
 
 describe("links export", () => {
   it("writes a header and one row per link", () => {
