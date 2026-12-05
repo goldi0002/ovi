@@ -24,8 +24,12 @@ builder.Services.AddSingleton<Ovi.Api.Accounts.ExportGuard>();
 builder.Services.AddHostedService<ClickRetentionService>();
 builder.Services.AddOviRateLimits(builder.Configuration);
 builder.Services.AddOviAuth(builder.Configuration, builder.Environment);
-// Requests are small JSON bodies; refuse anything big before reading it.
-builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64 * 1024);
+// Requests are small JSON bodies; refuse anything big before reading it. No "Server: Kestrel" banner either.
+builder.WebHost.ConfigureKestrel(k =>
+{
+    k.Limits.MaxRequestBodySize = 64 * 1024;
+    k.AddServerHeader = false;
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddOviOpenApi();
 // The client's default logging would write request URIs; the Safe Browsing key is in the query string, so none of it.
@@ -69,6 +73,13 @@ app.Use((ctx, next) =>
     ctx.Response.Headers.XContentTypeOptions = "nosniff";
     ctx.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     ctx.Response.Headers.XFrameOptions = "DENY";
+    // Ovi uses none of these browser features, so no page (or anything injected into one) can ask for them. The
+    // clipboard is left alone: the UI copies and pastes links.
+    ctx.Response.Headers["Permissions-Policy"] =
+        "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()";
+    // A page Ovi opens in a new tab, or one that opens Ovi, can't reach back through window.opener. Sign-in is a
+    // full-page redirect, not a popup, so nothing relies on it. QR images stay embeddable on other sites (no CORP).
+    ctx.Response.Headers["Cross-Origin-Opener-Policy"] = "same-origin";
     return next(ctx);
 });
 // A body that can't be read (bad JSON, wrong types, too large) is the client's mistake: answer with its own status

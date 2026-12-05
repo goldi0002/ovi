@@ -31,7 +31,7 @@ npm test             # Vitest + Testing Library
 npm run build        # type-checks, then builds into src/Ovi.Api/wwwroot
 ```
 
-After `npm run build`, the API serves the UI at http://localhost:5080/. The Docker image builds it automatically. `index.html` is sent with a strict Content-Security-Policy and `no-cache`, and the hashed files in `/assets` are cached for a year.
+After `npm run build`, the API serves the UI at http://localhost:5080/. The Docker image builds it automatically. `index.html` is sent with a strict Content-Security-Policy and `no-cache`, and the hashed files in `/assets` are cached for a year. Every response, from the API too, carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Opener-Policy: same-origin` and a `Permissions-Policy` that turns off the camera, microphone, location, payments, USB and the Topics API; there is no `Server` header. There is deliberately no `Cross-Origin-Resource-Policy`, so QR code images can be shown on other sites.
 
 ## Database migrations
 
