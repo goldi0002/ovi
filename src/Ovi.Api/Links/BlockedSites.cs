@@ -30,6 +30,12 @@ public sealed partial class BlockedSites(IConfiguration config, IServiceScopeFac
         return InSetting(normalized) || InTable(normalized);
     }
 
+    /// <summary>
+    /// <c>Links:AllowPrivateHosts</c> (default false): whether new links may point at localhost or a private network,
+    /// for a server that only people on that network use. It is checked when a link is made or changed, not on redirect.
+    /// </summary>
+    public bool AllowsPrivateHosts => config.GetValue("Links:AllowPrivateHosts", false);
+
     /// <summary>True if the stored URL's host is blocked (also used at redirect time, so blocking applies to old links).</summary>
     public bool IsBlockedUrl(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && IsBlockedHost(uri.IdnHost);
