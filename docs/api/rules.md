@@ -11,7 +11,7 @@
 - A custom code is 3 to 32 characters of letters, digits, `-` or `_`, and only for signed-in users and the admin. It can't be a reserved word (`api`, `auth`, `swagger`, `openapi`, `health`, `qr`, `assets`, `links`, `admin`, `report`, `profile`, `privacy`, `terms`, `qr-code-generator`, `self-host`, `utm-link-builder`, `bitly-alternative`, `url-shortener-api`). Each page of the web app is reserved, so a short link can never hide one.
 - `expiresAt` must be in the future and at most 10 years away. Anonymous links expire after 30 days by default, and can't be set to last longer.
 - Request bodies over 64 KB are refused.
-- Hosts are compared in one normal form (punycode, lowercase, no trailing dot), so `Evil.COM.` matches a block on `evil.com`. The blocklist also applies when a link is visited: links made before a site was blocked return 410.
+- Hosts are compared in one normal form (punycode, lowercase, no trailing dot), so `Evil.COM.` matches a block on `evil.com`. The blocklist also applies when a link is visited: links made before a site was blocked return 410. A link or link-in-bio entry is only ever redirected to an `http` or `https` address: if a stored URL is anything else (which the API never stores, but a row changed in the database directly could hold), the visit returns 410 like a disabled link, and so does its QR code.
 
 ## Click counting
 

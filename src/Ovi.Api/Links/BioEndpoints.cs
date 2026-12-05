@@ -85,7 +85,7 @@ public static class BioEndpoints
             var page = await FindPublicAsync(db, handle);
             var entry = page?.Entries.FirstOrDefault(e => e.Id == id);
             if (entry is null) return DeadLinkPage.Respond(http, DeadLinkState.NotFound, Results.NotFound());
-            if (blocked.IsBlockedUrl(entry.Url))
+            if (blocked.IsBlockedUrl(entry.Url) || !LinkRules.IsWebUrl(entry.Url))
                 return DeadLinkPage.Respond(http, DeadLinkState.Disabled,
                     Results.Problem(statusCode: StatusCodes.Status410Gone, title: "This link has been disabled."));
 
