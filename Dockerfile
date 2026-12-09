@@ -3,7 +3,7 @@
 # The web and build stages run on the build machine's own architecture ($BUILDPLATFORM), even when building
 # for another: their output (static files and a portable .NET app) runs anywhere, so no emulation is needed.
 # Only the runtime stage is per architecture, and it has no RUN steps.
-FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS web
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
