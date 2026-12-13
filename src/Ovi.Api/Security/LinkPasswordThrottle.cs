@@ -17,7 +17,8 @@ namespace Ovi.Api.Security;
 /// <para>
 /// While a link is over its budget, a client that has had no wrong password on that link this minute still gets one try
 /// a minute (its own per-client budget still applies), so a real visitor isn't locked out for as long as an attacker keeps
-/// the link's budget used up.
+/// the link's budget used up. Grace tries are capped per link too (as many as the link's own budget), so an attacker
+/// with many addresses can't use them to lift the link's limit.
 /// </para>
 /// <para>
 /// Separately, at most <c>RateLimits:LinkPasswordConcurrentChecks</c> passwords are checked at once on the whole server;
@@ -48,6 +49,10 @@ public sealed class LinkPasswordThrottle(TimeProvider time, IConfiguration confi
     // Per client and link: wrong passwords this minute, and grace tries used this minute.
     private readonly ConcurrentDictionary<string, (long Minute, int Count)> _pairFailures = new();
     private readonly ConcurrentDictionary<string, (long Minute, int Count)> _pairGrace = new();
+    // Grace tries per link this minute, capped like the link's own budget, so fresh addresses can't lift its limit.
+    private readonly ConcurrentDictionary<int, (long Minute, int Count)> _linkGrace = new();
+    // The minute each table was last pruned, so a table full of this minute's entries isn't scanned on every request.
+    private readonly ConcurrentDictionary<object, long> _prunedAt = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// Takes one try from this client's budget and one from the link's (or the client's one grace try on a link that is
@@ -62,7 +67,10 @@ public sealed class LinkPasswordThrottle(TimeProvider time, IConfiguration confi
         var pair = Pair(client, linkId);
         if (!(_pairFailures.TryGetValue(pair, out var failed) && failed.Minute == minute && failed.Count > 0) &&
             TryTake(_pairGrace, pair, minute, 1))
-            return Attempt.Grace;
+        {
+            if (TryTake(_linkGrace, linkId, minute, _perLink)) return Attempt.Grace;
+            Give(_pairGrace, pair, minute);
+        }
 
         Give(_clients, client, minute);
         return Attempt.Refused;
@@ -83,7 +91,11 @@ public sealed class LinkPasswordThrottle(TimeProvider time, IConfiguration confi
         var minute = Minute;
         Give(_clients, client, minute);
         if (attempt == Attempt.Allowed) Give(_links, linkId, minute);
-        else if (attempt == Attempt.Grace) Give(_pairGrace, Pair(client, linkId), minute);
+        else if (attempt == Attempt.Grace)
+        {
+            Give(_pairGrace, Pair(client, linkId), minute);
+            Give(_linkGrace, linkId, minute);
+        }
     }
 
     /// <summary>A slot to check one password now, or false when the server is already checking as many as it allows.</summary>
@@ -130,9 +142,11 @@ public sealed class LinkPasswordThrottle(TimeProvider time, IConfiguration confi
             if (counts.TryUpdate(key, (minute, entry.Count - 1), entry)) return;
     }
 
-    /// <summary>Drops entries from earlier minutes only. True when that made room.</summary>
+    /// <summary>Drops entries from earlier minutes only, at most once a minute per table. True when that made room.</summary>
     private bool Prune<TKey>(ConcurrentDictionary<TKey, (long Minute, int Count)> counts, long minute) where TKey : notnull
     {
+        if (_prunedAt.TryGetValue(counts, out var last) && last == minute) return counts.Count < MaxTracked;
+        _prunedAt[counts] = minute;
         foreach (var (k, entry) in counts)
             if (entry.Minute != minute) counts.TryRemove(k, out _);
         return counts.Count < MaxTracked;

@@ -686,6 +686,23 @@ public sealed class PasswordLinkTests
     }
 
     [TestMethod]
+    public void Grace_tries_are_capped_per_link_so_many_addresses_cant_lift_the_limit()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var throttle = Throttle(time, perClient: 10, perLink: 3);
+        for (var i = 0; i < 3; i++) Fail(throttle, $"10.0.0.{i}", 7);
+
+        // Fresh addresses get grace tries, but only as many a minute as the link's own budget.
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.AreEqual(LinkPasswordThrottle.Attempt.Grace, throttle.TryBeginAttempt($"2001:db8:{i}::/64", 7));
+            throttle.Failed($"2001:db8:{i}::/64", 7);
+        }
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Refused, throttle.TryBeginAttempt("2001:db8:99::/64", 7));
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Allowed, throttle.TryBeginAttempt("2001:db8:99::/64", 8), "its own budget wasn't spent");
+    }
+
+    [TestMethod]
     public void A_grace_try_still_uses_the_clients_own_budget()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
