@@ -5,6 +5,7 @@ import { isoToLocalInput, localInputToIso } from "../format";
 import { button, errorBox, field, focusRing, hint, input } from "../ui";
 import { EMPTY_UTM, hasUtm, UTM_FIELDS, withUtm, type UtmKey, type UtmValues } from "../utm";
 import { BulkShortenForm } from "./BulkShortenForm";
+import { TagInput } from "./TagInput";
 import { SegmentedControl, Spinner } from "./ui/primitives";
 
 type Mode = "one" | "many";
@@ -53,6 +54,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   const [utm, setUtm] = useState<UtmValues>(EMPTY_UTM);
   const [customCode, setCustomCode] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const urlRef = useRef<HTMLInputElement>(null);
@@ -88,10 +90,12 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
         url: destination,
         customCode: (showOptions && signedIn && customCode.trim()) || undefined,
         expiresAt: showOptions ? localInputToIso(expiresAt) : undefined,
+        tags: showOptions && signedIn && tags.length > 0 ? tags : undefined,
       });
       setUrl("");
       setCustomCode("");
       setExpiresAt("");
+      setTags([]);
       onCreated(link); // the campaign tags stay, since several links often share them
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -137,7 +141,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
               onClick={() => setShowOptions((v) => !v)}
             >
               <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-              Custom code and expiry
+              Code, expiry and tags
               <ChevronDown className={`size-3.5 transition-transform duration-200 ${showOptions ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
           </div>
@@ -282,6 +286,21 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
                   {signedIn ? "Leave empty to keep the link for good." : `At most ${anonymousLinkDays} days without an account.`}
                 </span>
               </label>
+              <div className={`${field} col-span-2 max-sm:col-span-1`}>
+                <label htmlFor="shorten-tags">
+                  Tags <span className="font-normal text-muted">(optional)</span>
+                </label>
+                {signedIn ? (
+                  <TagInput id="shorten-tags" tags={tags} onChange={setTags} />
+                ) : (
+                  <>
+                    <input id="shorten-tags" type="text" disabled aria-describedby="shorten-tags-note" className={`${input} font-normal`} />
+                    <span id="shorten-tags-note" className={hint}>
+                      Sign in to tag your links and filter by tag on My Links.
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           )}
 

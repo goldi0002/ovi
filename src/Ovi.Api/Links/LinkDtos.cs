@@ -6,7 +6,8 @@ namespace Ovi.Api.Links;
 /// <param name="Url">Absolute http or https URL to redirect to (max 2048 characters).</param>
 /// <param name="CustomCode">Optional short code; one is generated if omitted.</param>
 /// <param name="ExpiresAt">Optional time (with offset, e.g. 2030-01-01T00:00:00Z) after which the link stops redirecting.</param>
-public record CreateLinkRequest(string Url, string? CustomCode = null, DateTimeOffset? ExpiresAt = null);
+/// <param name="Tags">Optional labels, for signed-in users only: at most 10, each 1-32 characters of a-z, 0-9, '-' or '_'. Trimmed, lowercased and deduplicated.</param>
+public record CreateLinkRequest(string Url, string? CustomCode = null, DateTimeOffset? ExpiresAt = null, List<string?>? Tags = null);
 
 /// <summary>Shortens many URLs at once, all or nothing. Each gets a random code.</summary>
 /// <param name="Urls">1 to 25 absolute http or https URLs, each checked like a new link's. Repeats each get their own link.</param>
@@ -28,8 +29,10 @@ public record BulkCreateLinksResponse(IReadOnlyList<LinkResponse> Items);
 /// <param name="Url">New absolute http or https URL to redirect to, checked like a new link's.</param>
 /// <param name="ExpiresAt">New expiry time (with offset). Must be in the future.</param>
 /// <param name="ClearExpiry">True to remove the expiry so the link never expires; can't be combined with ExpiresAt.</param>
-public record UpdateLinkRequest(string? Url = null, DateTimeOffset? ExpiresAt = null, bool ClearExpiry = false);
+/// <param name="Tags">The link's new tags, replacing the old ones (an empty list removes them all). Only the link's owner can change them.</param>
+public record UpdateLinkRequest(string? Url = null, DateTimeOffset? ExpiresAt = null, bool ClearExpiry = false, List<string?>? Tags = null);
 
+/// <param name="Tags">The link's tags, sorted. Tags are private to the link's owner: anyone else (the admin) gets an empty list.</param>
 public record LinkResponse(
     string Code,
     string ShortUrl,
@@ -38,14 +41,21 @@ public record LinkResponse(
     int Clicks,
     DateTime CreatedAt,
     DateTime? LastClickedAt,
-    DateTime? ExpiresAt)
+    DateTime? ExpiresAt,
+    IReadOnlyList<string> Tags)
 {
-    public static LinkResponse From(Link link, ShortUrlBuilder urls)
+    /// <param name="viewerId">The account asking; the tags are included only when it owns the link.</param>
+    public static LinkResponse From(Link link, ShortUrlBuilder urls, int? viewerId = null)
     {
         var shortUrl = urls.For(link.Code);
-        return new(link.Code, shortUrl, $"{shortUrl}/qr", link.Url, link.Clicks, link.CreatedAt, link.LastClickedAt, link.ExpiresAt);
+        var tags = viewerId is { } id && link.OwnerId == id ? link.Tags : [];
+        return new(link.Code, shortUrl, $"{shortUrl}/qr", link.Url, link.Clicks, link.CreatedAt, link.LastClickedAt, link.ExpiresAt, tags);
     }
 }
+
+/// <param name="Name">The tag.</param>
+/// <param name="Links">How many of the caller's links (not deleted) carry it.</param>
+public record TagCount(string Name, int Links);
 
 public record PagedResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total);
 

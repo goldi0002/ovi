@@ -4,6 +4,8 @@ User-facing changes to Ovi, newest first.
 
 ## Unreleased
 
+- **Tags on your links.** Signed-in users can label a link with up to 10 tags when they make it (**Code, expiry and tags** on the home page) or in **Edit** on My Links, and My Links can be filtered by one: tag chips above the list show each tag with how many links carry it, and the tags under each link filter the list when clicked. The chosen tag is kept in the address with the search, status and sort (`/links?tag=work`). A tag is 1 to 32 characters of `a`-`z`, digits, `-` or `_`; tags are trimmed, lowercased and deduplicated. Tags are private to the link's owner: the admin and other users never see them, and anonymous links and the admin API key can't have them. API: `tags` on `POST /api/links`, `PATCH /api/links/{code}` and every link returned, a `tag` filter on `GET /api/links`, and a new `GET /api/tags`. They are in the data export and in My Links' **Export CSV** (a new `tags` column). New `Tags` column on `Links` (a Postgres `text[]` with a GIN index, migration `AddLinkTags`). See [Rules and limits](api/rules.md#tags).
+
 ## 1.1.0 — 2026-12-05
 
 - **Redirects only go to web addresses.** A short link, its QR code and a link-in-bio entry now return the "This link has been disabled" page (410) instead of redirecting when the stored URL isn't `http` or `https`. The API has never stored any other kind, so nothing changes for links made through Ovi. This guards against a `javascript:`, `data:` or `file:` URL put into the database some other way (a manual fix, an import or a compromised database). Browsers already refuse to follow those, but Ovi no longer sends them. No database change.

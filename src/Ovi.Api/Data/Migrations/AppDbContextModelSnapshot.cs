@@ -258,6 +258,10 @@ namespace Ovi.Api.Data.Migrations
                     b.Property<int?>("OwnerId")
                         .HasColumnType("integer");
 
+                    b.PrimitiveCollection<string[]>("Tags")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<string>("Url")
                         .IsRequired()
                         .HasMaxLength(2048)
@@ -268,9 +272,16 @@ namespace Ovi.Api.Data.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
+                    b.HasIndex("Tags");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Tags"), "gin");
+
                     b.HasIndex("OwnerId", "CreatedAt");
 
-                    b.ToTable("Links");
+                    b.ToTable("Links", t =>
+                        {
+                            t.HasCheckConstraint("CK_Links_Tags_Count", "cardinality(\"Tags\") <= 10");
+                        });
                 });
 
             modelBuilder.Entity("Ovi.Api.Data.LinkReport", b =>

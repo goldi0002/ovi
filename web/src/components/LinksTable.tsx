@@ -1,10 +1,11 @@
 import { ChartColumn, ChevronLeft, ChevronRight, Copy, Download, Link2, Pencil, Plus, QrCode, RefreshCw, SearchX, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, isExpired, type Link, type LinkSort, type LinkStatus, type OviApi, type Page } from "../api";
+import { ApiError, isExpired, type Link, type LinkSort, type LinkStatus, type OviApi, type Page, type TagCount } from "../api";
 import { displayUrl, formatDateTime, formatRelative } from "../format";
 import { downloadLinksCsv, shortLinksText } from "../linksExport";
 import { AppLink, navigate, PAGES, useSearch } from "../router";
-import { button, card, errorBox, iconButton, input } from "../ui";
+import { normalizeTag } from "../tags";
+import { button, card, errorBox, focusRing, iconButton, input } from "../ui";
 import { CopyButton } from "./CopyButton";
 import { EditLinkDialog } from "./EditLinkDialog";
 import { StatsDialog } from "./StatsDialog";
@@ -29,8 +30,11 @@ const SORTS: { value: LinkSort; label: string }[] = [
   { value: "expiring", label: "Expiring soon" },
 ];
 
-/** The search, status and sort the address holds (?q=docs&status=active&sort=clicks); anything unknown means the default. */
-function readUrlState(search: string): { q: string; status: LinkStatus; sort: LinkSort } {
+/**
+ * The search, status, sort and tag the address holds (?q=docs&status=active&sort=clicks&tag=work); anything unknown
+ * means the default.
+ */
+function readUrlState(search: string): { q: string; status: LinkStatus; sort: LinkSort; tag: string } {
   const params = new URLSearchParams(search);
   const status = params.get("status");
   const sort = params.get("sort");
@@ -38,7 +42,26 @@ function readUrlState(search: string): { q: string; status: LinkStatus; sort: Li
     q: (params.get("q") ?? "").trim().slice(0, 100),
     status: STATUSES.find((s) => s.value === status)?.value ?? "all",
     sort: SORTS.find((s) => s.value === sort)?.value ?? "newest",
+    tag: normalizeTag(params.get("tag") ?? "") ?? "",
   };
+}
+
+/** A tag as a toggle: pressed when the list is filtered by it. */
+function TagFilterChip({ tag, count, pressed, onToggle }: { tag: string; count?: number; pressed: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onToggle}
+      className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors ${focusRing} ${
+        pressed ? "bg-accent text-on-accent hover:bg-accent-hover" : "bg-subtle text-muted hover:bg-hover hover:text-ink"
+      }`}
+    >
+      {tag}
+      {count !== undefined && <span className={`tabular-nums ${pressed ? "" : "text-placeholder"}`}>{count}</span>}
+      {pressed && <X className="size-3" aria-hidden="true" />}
+    </button>
+  );
 }
 
 interface Props {
@@ -83,6 +106,9 @@ export function LinksTable({ api, onUnauthorized }: Props) {
   const [q, setQ] = useState(initial.q);
   const [status, setStatus] = useState<LinkStatus>(initial.status);
   const [sort, setSort] = useState<LinkSort>(initial.sort);
+  const [tag, setTag] = useState(initial.tag);
+  /** The caller's tags, for the filter chips. */
+  const [tags, setTags] = useState<TagCount[]>([]);
   // Only the latest request may update the table, so a slow earlier search can't overwrite a newer one.
   const latest = useRef(0);
   const confirm = useConfirm();
@@ -96,7 +122,7 @@ export function LinksTable({ api, onUnauthorized }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const result = await api.list(page, PAGE_SIZE, { q, status, sort });
+      const result = await api.list(page, PAGE_SIZE, { q, status, sort, tag });
       if (id === latest.current) setData(result);
     } catch (err) {
       if (id !== latest.current) return;
@@ -105,11 +131,24 @@ export function LinksTable({ api, onUnauthorized }: Props) {
     } finally {
       if (id === latest.current) setLoading(false);
     }
-  }, [api, page, q, status, sort, onUnauthorized]);
+  }, [api, page, q, status, sort, tag, onUnauthorized]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // The chips are a convenience: if they can't load, the list still works, so stay quiet.
+  const loadTags = useCallback(async () => {
+    try {
+      setTags(await api.tags());
+    } catch {
+      // Keep the chips there were.
+    }
+  }, [api]);
+
+  useEffect(() => {
+    void loadTags();
+  }, [loadTags]);
 
   useEffect(() => {
     const term = search.trim();
@@ -121,26 +160,27 @@ export function LinksTable({ api, onUnauthorized }: Props) {
     return () => clearTimeout(timer);
   }, [search, q]);
 
-  // Keep the address in step with the search, status and sort (defaults leave no trace), so a reload or a shared link
-  // shows the same list. Replacing, not pushing, so Back doesn't step through every keystroke.
+  // Keep the address in step with the search, status, sort and tag (defaults leave no trace), so a reload or a shared
+  // link shows the same list. Replacing, not pushing, so Back doesn't step through every keystroke.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const state = [["q", q], ["status", status === "all" ? "" : status], ["sort", sort === "newest" ? "" : sort]];
+    const state = [["q", q], ["status", status === "all" ? "" : status], ["sort", sort === "newest" ? "" : sort], ["tag", tag]];
     for (const [key] of state) params.delete(key);
     for (const [key, value] of state) if (value) params.set(key, value); // a fixed order, so the address is stable
     const query = params.toString();
     if (query !== window.location.search.slice(1)) navigate(`?${query}${window.location.hash}`, { replace: true });
-  }, [q, status, sort]);
+  }, [q, status, sort, tag]);
 
   // Back and forward change the address without touching our state, so follow it.
   const urlSearch = useSearch();
   useEffect(() => {
     const fromUrl = readUrlState(urlSearch);
-    if (fromUrl.q === q && fromUrl.status === status && fromUrl.sort === sort) return;
+    if (fromUrl.q === q && fromUrl.status === status && fromUrl.sort === sort && fromUrl.tag === tag) return;
     setSearch(fromUrl.q);
     setQ(fromUrl.q);
     setStatus(fromUrl.status);
     setSort(fromUrl.sort);
+    setTag(fromUrl.tag);
     setPage(1);
     // Only an address change should pull state in; our own writes keep them equal.
   }, [urlSearch]);
@@ -155,19 +195,32 @@ export function LinksTable({ api, onUnauthorized }: Props) {
     setPage(1);
   }
 
+  /** Filters by the tag, or stops filtering when it is the current one. */
+  function toggleTag(next: string) {
+    setTag((current) => (current === next ? "" : next));
+    setPage(1);
+  }
+
   function clearFilters() {
     setSearch("");
     setQ("");
     setStatus("all");
+    setTag("");
     setPage(1);
   }
 
-  const saved = useCallback((updated: Link) => {
-    setData((d) => d && { ...d, items: d.items.map((l) => (l.code === updated.code ? updated : l)) });
-    setEditing(null);
-  }, []);
+  const saved = useCallback(
+    (updated: Link) => {
+      setData((d) => d && { ...d, items: d.items.map((l) => (l.code === updated.code ? updated : l)) });
+      setEditing(null);
+      void loadTags();
+    },
+    [loadTags],
+  );
 
-  const filtered = q !== "" || status !== "all";
+  const filtered = q !== "" || status !== "all" || tag !== "";
+  // The current tag stays visible as a chip even when no link carries it any more (or it came from a shared address).
+  const tagChips: { name: string; links?: number }[] = tag && !tags.some((t) => t.name === tag) ? [...tags, { name: tag }] : tags;
 
   async function remove(code: string) {
     const ok = await confirm({
@@ -181,6 +234,7 @@ export function LinksTable({ api, onUnauthorized }: Props) {
     try {
       await api.remove(code);
       notify(`Deleted /${code}`);
+      void loadTags();
       // Step back a page if this removed the last item on it.
       if (data && data.items.length === 1 && page > 1) setPage(page - 1);
       else await load();
@@ -244,6 +298,7 @@ export function LinksTable({ api, onUnauthorized }: Props) {
     }
     setBulkBusy(false);
     if (unauthorized) return onUnauthorized();
+    void loadTags();
     // Only the links that couldn't be deleted stay selected.
     setSelected(new Map([...selected].filter(([code]) => failed.includes(code))));
     const deleted = codes.length - failed.length;
@@ -295,6 +350,15 @@ export function LinksTable({ api, onUnauthorized }: Props) {
           </select>
         </label>
       </div>
+
+      {tagChips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by tag">
+          <span className="mr-1 text-[0.8125rem] font-medium text-muted">Tags</span>
+          {tagChips.map((t) => (
+            <TagFilterChip key={t.name} tag={t.name} count={t.links} pressed={tag === t.name} onToggle={() => toggleTag(t.name)} />
+          ))}
+        </div>
+      )}
 
       {error && (
         <p className={errorBox} role="alert">
@@ -358,7 +422,13 @@ export function LinksTable({ api, onUnauthorized }: Props) {
             <EmptyState
               plain
               icon={<SearchX />}
-              title={q ? `No ${status === "all" ? "" : `${status} `}links match “${q}”.` : `No ${status} links.`}
+              title={
+                q
+                  ? `No ${status === "all" ? "" : `${status} `}links${tag ? ` tagged “${tag}”` : ""} match “${q}”.`
+                  : tag
+                    ? `No ${status === "all" ? "" : `${status} `}links tagged “${tag}”.`
+                    : `No ${status} links.`
+              }
               description="Try another search, or show every link."
               action={
                 <button type="button" className={button("default", "md")} onClick={clearFilters}>
@@ -442,8 +512,29 @@ export function LinksTable({ api, onUnauthorized }: Props) {
                         /{link.code}
                       </a>
                     </td>
-                    <td className={`${td} truncate text-muted max-md:col-span-2 max-md:row-start-2 max-md:text-[0.8125rem]`} title={link.url}>
-                      {link.url}
+                    <td className={`${td} text-muted max-md:col-span-2 max-md:row-start-2 max-md:text-[0.8125rem]`}>
+                      <div className="truncate" title={link.url}>
+                        {link.url}
+                      </div>
+                      {link.tags.length > 0 && (
+                        <ul className="mt-1 flex flex-wrap gap-1" aria-label={`Tags of /${link.code}`}>
+                          {link.tags.map((t) => (
+                            <li key={t} className="min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => toggleTag(t)}
+                                aria-pressed={tag === t}
+                                aria-label={tag === t ? `Stop filtering by tag ${t}` : `Show links tagged ${t}`}
+                                className={`inline-flex max-w-full cursor-pointer items-center rounded-full px-2 py-px text-xs font-medium transition-colors ${focusRing} ${
+                                  tag === t ? "bg-accent text-on-accent" : "bg-accent-soft text-accent-text hover:bg-accent/15"
+                                }`}
+                              >
+                                <span className="truncate">{t}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </td>
                     <td className={`${td} text-right font-medium tabular-nums max-md:col-start-2 max-md:row-start-1 max-md:text-[0.8125rem] max-md:font-normal max-md:text-muted`}>
                       <span>{link.clicks}</span>

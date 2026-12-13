@@ -373,8 +373,8 @@ export function ApiDocsPage({ signedIn, onLogIn }: { signedIn: boolean; onLogIn:
 
       <Section title="Shorten a link">
         <p>
-          Only <code>url</code> is needed. You can also send <code>customCode</code> (3 to 32 letters, digits, <code>-</code> or <code>_</code>) and <code>expiresAt</code> (a time
-          with an offset). Without an expiry, a link made with a key never expires.
+          Only <code>url</code> is needed. You can also send <code>customCode</code> (3 to 32 letters, digits, <code>-</code> or <code>_</code>), <code>expiresAt</code> (a time
+          with an offset) and <code>tags</code> (up to 10 labels such as <code>"work"</code>). Without an expiry, a link made with a key never expires.
         </p>
         <Code>{`curl -X POST ${base}/api/links \
   -H "X-Api-Key: $OVI_KEY" -H "Content-Type: application/json" \
@@ -388,7 +388,8 @@ export function ApiDocsPage({ signedIn, onLogIn }: { signedIn: boolean; onLogIn:
   "clicks": 0,
   "createdAt": "2026-11-30T12:00:00Z",
   "lastClickedAt": null,
-  "expiresAt": null
+  "expiresAt": null,
+  "tags": []
 }`}</Code>
         <p>
           To shorten up to 25 URLs in one request, <code>POST /api/links/bulk</code> with <code>{`{"urls": ["https://…", "https://…"]}`}</code>.
@@ -396,7 +397,7 @@ export function ApiDocsPage({ signedIn, onLogIn }: { signedIn: boolean; onLogIn:
       </Section>
 
       <Section title="List, read and measure">
-        <Code>{`# Your links, newest first. Optional: q, status (all|active|expired), sort (newest|clicks|expiring), page, pageSize
+        <Code>{`# Your links, newest first. Optional: q, status (all|active|expired), sort (newest|clicks|expiring), tag, page, pageSize
 curl "${base}/api/links?q=docs&sort=clicks" -H "X-Api-Key: $OVI_KEY"
 
 # One link

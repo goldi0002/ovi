@@ -169,6 +169,9 @@ public static class AccountDataEndpoints
             WriteDate(w, "expiresAt", l.ExpiresAt);
             WriteDate(w, "lastClickedAt", l.LastClickedAt);
             WriteDate(w, "deletedAt", l.DeletedAt);
+            w.WriteStartArray("tags");
+            foreach (var t in l.Tags) w.WriteStringValue(t);
+            w.WriteEndArray();
             w.WriteEndObject();
             if (w.BytesPending > 16 * 1024) await w.FlushAsync(ct);
         }

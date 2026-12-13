@@ -7,6 +7,14 @@ export interface Link {
   createdAt: string;
   lastClickedAt: string | null;
   expiresAt: string | null;
+  /** The owner's labels, lowercase and sorted. Empty for links that aren't the caller's own (tags are private). */
+  tags: string[];
+}
+
+/** One of the caller's tags, with how many of their links carry it (GET /api/tags). */
+export interface TagCount {
+  name: string;
+  links: number;
 }
 
 export interface Page<T> {
@@ -213,6 +221,8 @@ export interface CreateLinkInput {
   url: string;
   customCode?: string;
   expiresAt?: string;
+  /** Signed-in users only; see TAG_LIMITS in tags.ts. */
+  tags?: string[];
 }
 
 /** POST /api/links/bulk: many links with random codes, all or nothing (signed-in users and the API key only). */
@@ -236,6 +246,8 @@ export interface UpdateLinkInput {
   expiresAt?: string;
   /** Remove the expiry so the link never expires (can't be sent together with expiresAt). */
   clearExpiry?: boolean;
+  /** Replaces the link's tags; an empty list removes them. Only the link's owner can change them. */
+  tags?: string[];
 }
 
 /** Which links to list: every one, those still working, or those past their expiry. */
@@ -249,6 +261,8 @@ export interface LinkFilter {
   q?: string;
   status?: LinkStatus;
   sort?: LinkSort;
+  /** Only links with this tag. */
+  tag?: string;
 }
 
 /** An error from the API, with a readable message built from its problem-details body. */
@@ -414,11 +428,17 @@ export class OviApi {
     return this.request(`/api/admin/users/${userId}/${blocked ? "block" : "unblock"}`, { method: "POST" });
   }
 
-  list(page = 1, pageSize = 20, { q = "", status = "all", sort = "newest" }: LinkFilter = {}): Promise<Page<Link>> {
+  list(page = 1, pageSize = 20, { q = "", status = "all", sort = "newest", tag = "" }: LinkFilter = {}): Promise<Page<Link>> {
     const search = q.trim() ? `&q=${encodeURIComponent(q.trim())}` : "";
     const filter = status !== "all" ? `&status=${status}` : "";
     const order = sort !== "newest" ? `&sort=${sort}` : "";
-    return this.request(`/api/links?page=${page}&pageSize=${pageSize}${search}${filter}${order}`);
+    const tagged = tag ? `&tag=${encodeURIComponent(tag)}` : "";
+    return this.request(`/api/links?page=${page}&pageSize=${pageSize}${search}${filter}${order}${tagged}`);
+  }
+
+  /** The caller's tags with how many of their links carry each, sorted by name. */
+  tags(): Promise<TagCount[]> {
+    return this.request("/api/tags");
   }
 
   create(input: CreateLinkInput): Promise<Link> {

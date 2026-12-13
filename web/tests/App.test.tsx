@@ -79,7 +79,7 @@ describe("App", () => {
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com/new");
-    await user.click(screen.getByRole("button", { name: "Custom code and expiry" }));
+    await user.click(screen.getByRole("button", { name: "Code, expiry and tags" }));
     await user.type(screen.getByLabelText(/Custom code/), "fresh");
     await user.click(screen.getByRole("button", { name: "Shorten URL" }));
 
@@ -97,7 +97,7 @@ describe("App", () => {
     const user = await renderApp();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com");
-    await user.click(screen.getByRole("button", { name: "Custom code and expiry" }));
+    await user.click(screen.getByRole("button", { name: "Code, expiry and tags" }));
     await user.type(screen.getByLabelText(/Custom code/), "taken");
     await user.click(screen.getByRole("button", { name: "Shorten URL" }));
 
@@ -190,7 +190,7 @@ describe("App", () => {
     const { fetchMock } = fakeApi();
     const user = await renderApp();
 
-    await user.click(screen.getByRole("button", { name: "Custom code and expiry" }));
+    await user.click(screen.getByRole("button", { name: "Code, expiry and tags" }));
     expect(screen.getByLabelText(/Custom code/)).toBeDisabled();
     expect(screen.getByText("Sign in to choose your own code.")).toBeInTheDocument();
     expect(screen.getByText(/Free, no account needed. Links last 30 days/)).toBeInTheDocument();

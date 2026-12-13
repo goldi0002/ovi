@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { ApiError, type Link, type OviApi, type UpdateLinkInput } from "../api";
 import { isoToLocalInput, localInputToIso } from "../format";
+import { sameTags } from "../tags";
 import { button, errorBox, field, fieldError, hint, input } from "../ui";
 import { useToast } from "./ui/Toast";
 import { Dialog } from "./ui/Dialog";
 import { Spinner } from "./ui/primitives";
+import { TagInput } from "./TagInput";
 
 interface Props {
   api: OviApi;
@@ -14,11 +16,13 @@ interface Props {
   onUnauthorized: () => void;
 }
 
-/** Changes where a link goes and when it expires. The short code, clicks and stats stay the same. */
+/** Changes where a link goes, when it expires and its tags. The short code, clicks and stats stay the same. */
 export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: Props) {
   const originalExpiry = isoToLocalInput(link.expiresAt);
   const [url, setUrl] = useState(link.url);
   const [expiresAt, setExpiresAt] = useState(originalExpiry);
+  const originalTags = link.tags ?? [];
+  const [tags, setTags] = useState<string[]>(originalTags);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -32,6 +36,7 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
       if (expiresAt) input.expiresAt = localInputToIso(expiresAt);
       else input.clearExpiry = true;
     }
+    if (!sameTags(tags, originalTags)) input.tags = tags;
     return input;
   }
 
@@ -47,7 +52,7 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
       notify(`Saved /${link.code}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return onUnauthorized();
-      if (err instanceof ApiError && (err.fieldErrors.url || err.fieldErrors.expiresAt)) setFieldErrors(err.fieldErrors);
+      if (err instanceof ApiError && (err.fieldErrors.url || err.fieldErrors.expiresAt || err.fieldErrors.tags)) setFieldErrors(err.fieldErrors);
       else setError(err instanceof ApiError ? err.message : "Couldn't save the link. Try again.");
       setSaving(false);
     }
@@ -55,6 +60,7 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
 
   const urlError = fieldErrors.url?.[0];
   const expiryError = fieldErrors.expiresAt?.[0];
+  const tagsError = fieldErrors.tags?.[0];
 
   return (
     <Dialog title={`Edit /${link.code}`} description="The short link and its clicks stay the same." onClose={onClose}>
@@ -111,6 +117,16 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
               </span>
             )}
           </div>
+
+          {/* The admin API key has no account, so it can't tag links. */}
+          {!api.isAdmin && (
+            <div className={field}>
+              <label htmlFor="edit-tags">
+                Tags <span className="font-normal text-muted">(optional)</span>
+              </label>
+              <TagInput id="edit-tags" tags={tags} onChange={setTags} error={tagsError} />
+            </div>
+          )}
 
           {error && (
             <p className={errorBox} role="alert">

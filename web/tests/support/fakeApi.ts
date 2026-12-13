@@ -12,6 +12,7 @@ export function link(overrides: Partial<Link> = {}): Link {
     createdAt: new Date(Date.now() - 60_000).toISOString(),
     lastClickedAt: null,
     expiresAt: null,
+    tags: [],
     ...overrides,
   };
 }
@@ -345,9 +346,11 @@ export function fakeApi({
       const size = Number(url.searchParams.get("pageSize") ?? 50);
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
       const status = url.searchParams.get("status") ?? "all";
+      const tag = (url.searchParams.get("tag") ?? "").trim().toLowerCase();
       const expired = (l: Link) => l.expiresAt !== null && new Date(l.expiresAt) <= new Date();
       const matches = store
         .filter((l) => !q || l.code.toLowerCase().includes(q) || l.url.toLowerCase().includes(q))
+        .filter((l) => !tag || l.tags.includes(tag))
         .filter((l) => status === "all" || (status === "expired") === expired(l));
       // Same orders as the API: "expiring" is will-expire (soonest first), then never, then already expired.
       const sort = url.searchParams.get("sort") ?? "newest";
@@ -359,29 +362,36 @@ export function fakeApi({
         );
       return json(200, { items: matches.slice((page - 1) * size, page * size), page, pageSize: size, total: matches.length });
     }
+    if (method === "GET" && url.pathname === "/api/tags") {
+      const counts = new Map<string, number>();
+      for (const l of store) for (const t of l.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+      return json(200, [...counts].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, links]) => ({ name, links })));
+    }
     const patch = url.pathname.match(/^\/api\/links\/([^/]+)$/);
     if (method === "PATCH" && patch) {
       const existing = store.find((l) => l.code === decodeURIComponent(patch[1]));
       if (!existing) return json(404, { title: "Not Found" });
-      const body = JSON.parse(String(init.body)) as { url?: string; expiresAt?: string; clearExpiry?: boolean };
+      const body = JSON.parse(String(init.body)) as { url?: string; expiresAt?: string; clearExpiry?: boolean; tags?: string[] };
       const errors: Record<string, string[]> = {};
       if (body.url !== undefined && !/^https?:\/\/\S+$/.test(body.url))
         errors.url = ["Enter a full web address starting with http:// or https://."];
       if (body.expiresAt !== undefined && new Date(body.expiresAt) <= new Date())
         errors.expiresAt = ["The expiry date must be in the future."];
+      if (body.tags?.some((t) => t === "forbidden")) errors.tags = ["Only the link's owner can change its tags."];
       if (Object.keys(errors).length > 0) return json(400, { title: "One or more validation errors occurred.", errors });
       if (body.url !== undefined) existing.url = body.url;
       if (body.clearExpiry) existing.expiresAt = null;
       else if (body.expiresAt !== undefined) existing.expiresAt = body.expiresAt;
+      if (body.tags !== undefined) existing.tags = [...body.tags];
       return json(200, existing);
     }
     if (method === "POST" && url.pathname === "/api/links") {
-      const body = JSON.parse(String(init.body)) as { url: string; customCode?: string; expiresAt?: string };
+      const body = JSON.parse(String(init.body)) as { url: string; customCode?: string; expiresAt?: string; tags?: string[] };
       if (!/^https?:\/\//.test(body.url))
         return json(400, { title: "Validation failed", errors: { url: ["Url must be an absolute http or https URL."] } });
       if (body.customCode && store.some((l) => l.code === body.customCode))
         return json(409, { title: `Code '${body.customCode}' is already taken.` });
-      const created = link({ code: body.customCode ?? "gen1234", url: body.url, expiresAt: body.expiresAt ?? null });
+      const created = link({ code: body.customCode ?? "gen1234", url: body.url, expiresAt: body.expiresAt ?? null, tags: body.tags ?? [] });
       store.unshift(created);
       return json(201, created);
     }
