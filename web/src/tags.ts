@@ -30,5 +30,8 @@ export function addTags(tags: string[], typed: string): { tags: string[]; error:
 
 /** True when two tag lists hold the same tags. */
 export function sameTags(a: string[], b: string[]): boolean {
-  return a.length === b.length && [...a].sort().every((t, i) => t === [...b].sort()[i]);
+  if (a.length !== b.length) return false;
+  const x = [...a].sort();
+  const y = [...b].sort();
+  return x.every((t, i) => t === y[i]);
 }

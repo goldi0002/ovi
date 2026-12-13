@@ -1,5 +1,5 @@
 import { Tag, X } from "lucide-react";
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { addTags, TAG_LIMITS, TAG_RULE } from "../tags";
 import { fieldError, focusRing, hint } from "../ui";
 
@@ -10,6 +10,11 @@ interface Props {
   /** A message from the server about the tags. */
   error?: string;
   disabled?: boolean;
+  /**
+   * Told whether text is typed but not added. Leaving the field adds a valid tag, so by the time the form is submitted
+   * this means the text can't be a tag: the form should stop and let the person fix it rather than drop it.
+   */
+  onPendingChange?: (pending: boolean) => void;
 }
 
 /** A small label on a link. With `onRemove` it carries a remove button. */
@@ -36,11 +41,16 @@ export function TagChip({ tag, onRemove, disabled }: { tag: string; onRemove?: (
  * Adds and removes a link's tags. Enter, a comma or leaving the field adds what was typed; Backspace in an empty field
  * removes the last tag. Tags are lowercased and kept sorted, like the server stores them.
  */
-export function TagInput({ id, tags, onChange, error, disabled }: Props) {
+export function TagInput({ id, tags, onChange, error, disabled, onPendingChange }: Props) {
   const [draft, setDraft] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
   const shownError = localError ?? error;
   const full = tags.length >= TAG_LIMITS.count;
+  const pending = draft.trim() !== "";
+
+  useEffect(() => {
+    onPendingChange?.(pending);
+  }, [pending, onPendingChange]);
 
   /** Adds the draft; returns false (and says why) when it can't be added. */
   function commit(): boolean {
@@ -91,7 +101,7 @@ export function TagInput({ id, tags, onChange, error, disabled }: Props) {
           onKeyDown={onKeyDown}
           onBlur={() => void commit()}
           placeholder={full ? "" : tags.length ? "Add another" : "e.g. work, launch"}
-          disabled={disabled || full}
+          disabled={disabled}
           maxLength={200}
           autoComplete="off"
           autoCapitalize="none"

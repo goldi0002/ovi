@@ -55,6 +55,9 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   const [customCode, setCustomCode] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const [tagDraftPending, setTagDraftPending] = useState(false);
+  // Tags belong to an account; the admin API key has none, so the server would refuse them.
+  const canTag = signedIn && !api.isAdmin;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const urlRef = useRef<HTMLInputElement>(null);
@@ -77,6 +80,11 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    // Text left in the tag field that can't be a tag: let the person fix it rather than shorten without it.
+    if (showOptions && canTag && tagDraftPending) {
+      document.getElementById("shorten-tags")?.focus();
+      return;
+    }
     const tagged = showUtm && hasUtm(utm);
     const destination = tagged ? withUtm(url, utm) : url.trim();
     // Only when tags were added; otherwise the server's own message is the one to show.
@@ -90,7 +98,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
         url: destination,
         customCode: (showOptions && signedIn && customCode.trim()) || undefined,
         expiresAt: showOptions ? localInputToIso(expiresAt) : undefined,
-        tags: showOptions && signedIn && tags.length > 0 ? tags : undefined,
+        tags: showOptions && canTag && tags.length > 0 ? tags : undefined,
       });
       setUrl("");
       setCustomCode("");
@@ -290,13 +298,13 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
                 <label htmlFor="shorten-tags">
                   Tags <span className="font-normal text-muted">(optional)</span>
                 </label>
-                {signedIn ? (
-                  <TagInput id="shorten-tags" tags={tags} onChange={setTags} />
+                {canTag ? (
+                  <TagInput id="shorten-tags" tags={tags} onChange={setTags} onPendingChange={setTagDraftPending} />
                 ) : (
                   <>
                     <input id="shorten-tags" type="text" disabled aria-describedby="shorten-tags-note" className={`${input} font-normal`} />
                     <span id="shorten-tags-note" className={hint}>
-                      Sign in to tag your links and filter by tag on My Links.
+                      {signedIn ? "The admin key has no account to tag links for." : "Sign in to tag your links and filter by tag on My Links."}
                     </span>
                   </>
                 )}

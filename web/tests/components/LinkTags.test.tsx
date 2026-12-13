@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { OviApi } from "@/api";
 import { EditLinkDialog } from "@/components/EditLinkDialog";
@@ -178,6 +178,48 @@ describe("the tag field", () => {
     expect(JSON.parse(String(patch[1]!.body))).toEqual({ tags: ["a"] });
   });
 
+  it("stays usable at the limit: it says so, keeps focus, and Backspace still removes a tag", async () => {
+    fakeApi({ user: ada, links: [link({ code: "docs" })] });
+    const user = userEvent.setup();
+    const nine = Array.from({ length: TAG_LIMITS.count - 1 }, (_, i) => `t${i}`);
+    render(<EditLinkDialog api={new OviApi()} link={link({ code: "docs", tags: nine })} onClose={() => {}} onSaved={() => {}} onUnauthorized={() => {}} />);
+    const box = screen.getByRole("textbox", { name: /Tags/ });
+    await user.type(box, "tenth{Enter}");
+    expect(screen.getAllByRole("button", { name: /^Remove tag/ })).toHaveLength(TAG_LIMITS.count);
+    expect(box).toBeEnabled();
+    expect(box).toHaveFocus();
+
+    await user.type(box, "eleventh{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent("at most 10 tags");
+    await user.clear(box);
+    await user.keyboard("{Backspace}");
+    expect(screen.getAllByRole("button", { name: /^Remove tag/ })).toHaveLength(TAG_LIMITS.count - 1);
+    expect(screen.queryByRole("button", { name: "Remove tag tenth" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the dialog open when the typed text can't be a tag, instead of saving without it", async () => {
+    const { fetchMock } = fakeApi({ user: ada, links: [link({ code: "docs" })] });
+    const user = userEvent.setup();
+    let saved = false;
+    render(<EditLinkDialog api={new OviApi()} link={link({ code: "docs" })} onClose={() => {}} onSaved={() => (saved = true)} onUnauthorized={() => {}} />);
+    const box = screen.getByRole("textbox", { name: /Tags/ });
+    await user.type(box, "launch!");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("“launch!” can't be a tag");
+    expect(box).toHaveFocus();
+    expect(saved).toBe(false);
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+
+    // Fixed, it saves.
+    await user.clear(box);
+    await user.type(box, "launch");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saved).toBe(true));
+    const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH")!;
+    expect(JSON.parse(String(patch[1]!.body))).toEqual({ tags: ["launch"] });
+  });
+
   it("isn't offered to the admin API key, which has no account to tag for", () => {
     fakeApi({ links: [link({ code: "docs" })] });
     render(<EditLinkDialog api={new OviApi("good-key")} link={link({ code: "docs" })} onClose={() => {}} onSaved={() => {}} onUnauthorized={() => {}} />);
@@ -206,6 +248,36 @@ describe("tags on the create card", () => {
     const post = fetchMock.mock.calls.find(([u2, init]) => init?.method === "POST" && String(u2).endsWith("/api/links"))!;
     expect(JSON.parse(String(post[1]!.body)).tags).toEqual(["launch", "work"]);
     expect(screen.queryByRole("list", { name: "Added tags" })).not.toBeInTheDocument();
+  });
+
+  afterEach(() => sessionStorage.clear());
+
+  it("doesn't shorten without a typed tag that can't be added", async () => {
+    const { fetchMock, u } = await open(ada);
+    await u.type(screen.getByLabelText("Long URL"), "https://example.com/");
+    await u.click(screen.getByRole("button", { name: "Code, expiry and tags" }));
+    await u.type(screen.getByRole("textbox", { name: /Tags/ }), "no way!");
+    await u.click(screen.getByRole("button", { name: "Shorten URL" }));
+
+    expect(screen.getByText(/can't be a tag/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Tags/ })).toHaveFocus();
+    expect(fetchMock.mock.calls.some(([u2, init]) => init?.method === "POST" && String(u2).endsWith("/api/links"))).toBe(false);
+  });
+
+  it("isn't offered to the admin API key, and no tags are sent", async () => {
+    sessionStorage.setItem("ovi.apiKey", "good-key");
+    const { fetchMock, u } = await open(null);
+    await u.click(screen.getByRole("button", { name: "Code, expiry and tags" }));
+    expect(screen.getByRole("textbox", { name: /Tags/ })).toBeDisabled();
+    expect(screen.getByText("The admin key has no account to tag links for.")).toBeInTheDocument();
+    // The custom code is still the admin's to choose.
+    expect(screen.getByPlaceholderText("my-link")).toBeEnabled();
+
+    await u.type(screen.getByLabelText("Long URL"), "https://example.com/");
+    await u.click(screen.getByRole("button", { name: "Shorten URL" }));
+    await screen.findByRole("region", { name: "New short link" });
+    const post = fetchMock.mock.calls.find(([u2, init]) => init?.method === "POST" && String(u2).endsWith("/api/links"))!;
+    expect(JSON.parse(String(post[1]!.body))).not.toHaveProperty("tags");
   });
 
   it("doesn't let anonymous visitors tag links", async () => {

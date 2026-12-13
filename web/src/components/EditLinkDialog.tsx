@@ -23,6 +23,7 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
   const [expiresAt, setExpiresAt] = useState(originalExpiry);
   const originalTags = link.tags ?? [];
   const [tags, setTags] = useState<string[]>(originalTags);
+  const [tagDraftPending, setTagDraftPending] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -42,6 +43,11 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    // Text left in the tag field that can't be a tag: keep the dialog open so it can be fixed, rather than drop it.
+    if (tagDraftPending) {
+      document.getElementById("edit-tags")?.focus();
+      return;
+    }
     const input = changes();
     if (Object.keys(input).length === 0) return onClose();
     setSaving(true);
@@ -124,7 +130,7 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
               <label htmlFor="edit-tags">
                 Tags <span className="font-normal text-muted">(optional)</span>
               </label>
-              <TagInput id="edit-tags" tags={tags} onChange={setTags} error={tagsError} />
+              <TagInput id="edit-tags" tags={tags} onChange={setTags} error={tagsError} onPendingChange={setTagDraftPending} />
             </div>
           )}
 

@@ -133,7 +133,7 @@ public static class LinkRules
     public const int MaxTagLength = 32;
 
     /// <summary>What a tag may contain, once trimmed and lowercased.</summary>
-    public const string TagCharacters = "lowercase letters a-z, digits, '-' and '_'";
+    public const string TagCharacters = "letters a-z (any case, stored lowercase), digits, '-' and '_'";
 
     /// <summary>
     /// A tag as it is stored and compared: trimmed and lowercased. Returns null when it is empty, too long or has other
