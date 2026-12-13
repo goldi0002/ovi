@@ -16,6 +16,9 @@ describe("click limit helpers", () => {
     expect(parseClickLimit("1")).toBe(1);
     expect(parseClickLimit(" 25 ")).toBe(25);
     expect(parseClickLimit("0")).toBe(0);
+    expect(parseClickLimit("1,000")).toBe(1000);
+    expect(parseClickLimit("1 000")).toBe(1000);
+    expect(parseClickLimit("1_000_000")).toBe(1_000_000);
     expect(parseClickLimit("1.5")).toBe(0);
     expect(parseClickLimit("abc")).toBe(0);
   });
@@ -135,8 +138,8 @@ describe("click limit in the links list and edit dialog", () => {
     const dialog = screen.getByRole("dialog", { name: "Edit /once" });
     const box = within(dialog).getByLabelText(/Click limit/);
     await user.clear(box);
-    await user.type(box, "1,000");
-    expect(box).toHaveValue("1,000");
+    await user.type(box, "ten");
+    expect(box).toHaveValue("ten");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(box).toHaveAttribute("aria-invalid", "true"));

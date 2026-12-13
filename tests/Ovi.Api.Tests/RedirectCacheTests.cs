@@ -66,6 +66,17 @@ public sealed class RedirectCacheTests
     }
 
     [TestMethod]
+    public async Task Visits_to_unknown_codes_do_not_move_the_cache_generation()
+    {
+        using var factory = Cached();
+        var cache = factory.Services.GetRequiredService<RedirectCache>();
+        var before = cache.Generation;
+        for (var i = 0; i < 5; i++)
+            Assert.AreEqual(HttpStatusCode.NotFound, (await factory.CreateUnauthedClient().GetAsync($"/nosuch{i}")).StatusCode);
+        Assert.AreEqual(before, cache.Generation, "made-up codes must not keep other links out of the cache");
+    }
+
+    [TestMethod]
     public async Task Editing_a_link_takes_effect_at_once()
     {
         using var factory = Cached();

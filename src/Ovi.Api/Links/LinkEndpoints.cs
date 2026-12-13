@@ -114,7 +114,9 @@ public static class LinkEndpoints
                     log.LogWarning(ex, "Serving {Code} from the cache; the database didn't answer", code);
                     (link, ownerBlocked) = (cached.Link, cached.OwnerBlocked);
                 }
-                if (link is null) cache.Remove(code);
+                // Only a cached code needs removing; an unknown one was never cached, and Remove moves the cache's
+                // generation, which anonymous requests for made-up codes must not be able to keep doing.
+                if (link is null) { if (cached is not null) cache.Remove(code); }
                 else if (!ReferenceEquals(link, cached?.Link)) cache.Set(code, link, ownerBlocked, generation);
             }
             if (link is null) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.NotFound, Results.NotFound());

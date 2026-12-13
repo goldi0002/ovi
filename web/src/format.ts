@@ -61,11 +61,12 @@ export function displayUrl(url: string): string {
 }
 
 /**
- * Reads a click-limit box: undefined when it is empty, otherwise the number typed. Anything that isn't a whole number
- * becomes 0, so the server answers with its own message about the allowed range.
+ * Reads a click-limit box: undefined when it is empty, otherwise the number typed. Digit separators ("1,000", "1 000",
+ * "1_000") are dropped. Anything that still isn't a whole number becomes 0, so the server answers with its own message
+ * about the allowed range.
  */
 export function parseClickLimit(value: string): number | undefined {
-  const text = value.trim();
+  const text = value.trim().replace(/[,_\s]/g, "");
   if (!text) return undefined;
   const n = Number(text);
   return Number.isSafeInteger(n) ? n : 0;
