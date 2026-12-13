@@ -9,7 +9,7 @@ public static partial class ClientInfo
 
     public const int MaxReferrerLength = 255;
 
-    [GeneratedRegex(@"bot|crawl|spider|slurp|preview|facebookexternalhit|curl/|wget/|python|httpclient|okhttp|go-http|java/|headless",
+    [GeneratedRegex(@"bot|crawl|spider|slurp|preview|facebookexternalhit|^whatsapp/|curl/|wget/|python|httpclient|okhttp|go-http|java/|headless",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BotPattern();
 

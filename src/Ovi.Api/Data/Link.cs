@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 namespace Ovi.Api.Data;
 
 public class Link
@@ -27,7 +29,7 @@ public class Link
 
     /// <summary>
     /// Redirects served while the link had a limit. Only <see cref="Links.ClickLimit.TryUseAsync"/> raises it, in one
-    /// conditional UPDATE; it is separate from <see cref="Clicks"/>, which skips bots and repeats and can be reset.
+    /// conditional UPDATE; it is separate from <see cref="Clicks"/>, which skips repeats and stops at the recording caps.
     /// </summary>
     public int Uses { get; set; }
 
@@ -38,4 +40,20 @@ public class Link
 
     /// <summary>Uses left before the link stops working, or null when it has no limit.</summary>
     public int? UsesLeft => MaxClicks is { } max ? Math.Max(0, max - Uses) : null;
+
+    // The same rules as IsExpired and IsUsedUp, as expressions the database runs. A link that has expired or is used up
+    // has stopped working; every query that splits links into working and stopped ones uses these.
+
+    /// <summary>Neither expired nor used up at <paramref name="utcNow"/>.</summary>
+    public static Expression<Func<Link, bool>> WorkingAt(DateTime utcNow) =>
+        l => (l.ExpiresAt == null || l.ExpiresAt > utcNow) && (l.MaxClicks == null || l.Uses < l.MaxClicks);
+
+    /// <summary>Expired or used up at <paramref name="utcNow"/>.</summary>
+    public static Expression<Func<Link, bool>> StoppedAt(DateTime utcNow) =>
+        l => (l.ExpiresAt != null && l.ExpiresAt <= utcNow) || (l.MaxClicks != null && l.Uses >= l.MaxClicks);
+
+    /// <summary>For the "expiring" sort: 0 will expire, 1 never expires, 2 has stopped (expired or used up).</summary>
+    public static Expression<Func<Link, int>> ExpiryGroupAt(DateTime utcNow) =>
+        l => (l.ExpiresAt != null && l.ExpiresAt <= utcNow) || (l.MaxClicks != null && l.Uses >= l.MaxClicks) ? 2
+            : l.ExpiresAt == null ? 1 : 0;
 }

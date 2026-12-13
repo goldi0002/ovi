@@ -44,6 +44,28 @@ public sealed class RedirectCacheTests
     }
 
     [TestMethod]
+    public void A_row_read_before_a_removal_is_not_cached()
+    {
+        using var factory = Cached();
+        var cache = factory.Services.GetRequiredService<RedirectCache>();
+        var link = new Link { Id = 1, Code = "raced", Url = "https://example.com/old" };
+
+        // A redirect reads the row, an edit removes the code, then the redirect tries to cache what it read.
+        var generation = cache.Generation;
+        cache.Remove("raced");
+        cache.Set("raced", link, ownerBlocked: false, generation);
+        Assert.IsNull(cache.Get("raced"), "the pre-edit row must not be cached");
+
+        cache.Set("raced", link, ownerBlocked: false, cache.Generation);
+        Assert.IsNotNull(cache.Get("raced"), "a read after the removal is cached as usual");
+
+        generation = cache.Generation;
+        cache.Clear();
+        cache.Set("raced", link, ownerBlocked: false, generation);
+        Assert.IsNull(cache.Get("raced"));
+    }
+
+    [TestMethod]
     public async Task Editing_a_link_takes_effect_at_once()
     {
         using var factory = Cached();

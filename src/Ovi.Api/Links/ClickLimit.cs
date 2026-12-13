@@ -16,6 +16,11 @@ namespace Ovi.Api.Links;
 /// apart) are refused with 403 and use nothing. If they were redirected, a chat app unfurling a one-time link would
 /// use it up before the recipient clicked; if they were redirected for free, anyone could skip the limit by sending a
 /// bot's User-Agent.</item>
+/// <item>Browser prefetches and prerenders (<c>Sec-Purpose</c> or <c>Purpose</c> saying prefetch) are refused the
+/// same way: the person hasn't opened the link yet, and the browser loads it for real when they do.</item>
+/// <item>The redirect is sent with <c>Cache-Control: no-store</c>, so no browser or proxy cache can replay it.</item>
+/// <item>Email security scanners (Safe Links, Proofpoint, Mimecast) open links with ordinary browser User-Agents, so
+/// they do use one; a one-time link sent by email may be used up before the recipient opens it.</item>
 /// <item>The check reads the database every time, never the redirect cache, and fails closed: if the database can't be
 /// reached the visitor gets 503 rather than a redirect that might go past the limit.</item>
 /// </list>
@@ -29,6 +34,7 @@ public static class ClickLimit
     public static async Task<IResult?> GateAsync(HttpContext http, AppDbContext db, Link link, string device, ILogger log)
     {
         if (device == ClientInfo.BotDevice) return NotForBots();
+        if (IsSpeculative(http.Request)) return NotForPrefetch();
 
         int taken;
         try
@@ -40,8 +46,15 @@ public static class ClickLimit
             log.LogWarning(ex, "Couldn't check the click limit on {Code}", link.Code);
             return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Couldn't open this link right now; try again.");
         }
-        return taken > 0 ? null : DeadLinkPage.Respond(http, DeadLinkState.Expired, UsedUp());
+        if (taken == 0) return DeadLinkPage.Respond(http, DeadLinkState.Expired, UsedUp());
+        http.Response.Headers.CacheControl = "no-store";
+        return null;
     }
+
+    /// <summary>A prefetch or prerender the browser made on its own (Sec-Purpose: prefetch / prefetch;prerender, or the older Purpose: prefetch).</summary>
+    public static bool IsSpeculative(HttpRequest request) =>
+        request.Headers["Sec-Purpose"].Any(v => v?.Contains("prefetch", StringComparison.OrdinalIgnoreCase) == true) ||
+        request.Headers["Purpose"].Any(v => v?.Contains("prefetch", StringComparison.OrdinalIgnoreCase) == true);
 
     /// <summary>
     /// <c>UPDATE "Links" SET "Uses" = "Uses" + 1 WHERE "Id" = @id AND "MaxClicks" IS NOT NULL AND "Uses" &lt; "MaxClicks"</c>
@@ -54,6 +67,10 @@ public static class ClickLimit
     /// <summary>The 410 for a link whose uses are all gone: the same status and page as an expired link.</summary>
     public static IResult UsedUp() =>
         Results.Problem(statusCode: StatusCodes.Status410Gone, title: "This link has reached its click limit.");
+
+    private static IResult NotForPrefetch() =>
+        Results.Problem(statusCode: StatusCodes.Status403Forbidden,
+            title: "This link can only be opened a limited number of times, so it isn't prefetched.");
 
     private static IResult NotForBots() =>
         Results.Problem(statusCode: StatusCodes.Status403Forbidden,

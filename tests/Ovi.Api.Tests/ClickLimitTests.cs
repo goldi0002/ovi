@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Ovi.Api.Data;
 using Ovi.Api.Links;
@@ -103,6 +106,7 @@ public sealed class ClickLimitTests : IDisposable
         var first = await _factory.CreateUnauthedClient().GetAsync("/invite");
         Assert.AreEqual(HttpStatusCode.Redirect, first.StatusCode);
         Assert.AreEqual("https://example.com/secret", first.Headers.Location?.ToString());
+        Assert.IsTrue(first.Headers.CacheControl?.NoStore, "no cache may replay a limited redirect");
 
         var second = await _factory.CreateUnauthedClient().GetAsync("/invite");
         Assert.AreEqual(HttpStatusCode.Gone, second.StatusCode);
@@ -148,7 +152,7 @@ public sealed class ClickLimitTests : IDisposable
     {
         await CreateAsync(_admin, new CreateLinkRequest("https://example.com/file", "unfurl", MaxClicks: 1));
 
-        foreach (var bot in new[] { "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", "facebookexternalhit/1.1", "curl/8.5.0", "Googlebot/2.1" })
+        foreach (var bot in new[] { "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", "facebookexternalhit/1.1", "WhatsApp/2.23.20.0 A", "WhatsApp/2.24.1.73 i", "curl/8.5.0", "Googlebot/2.1" })
         {
             var client = _factory.CreateUnauthedClient();
             client.DefaultRequestHeaders.UserAgent.ParseAdd(bot);
@@ -162,6 +166,23 @@ public sealed class ClickLimitTests : IDisposable
         // The person the link was sent to can still open it, once.
         Assert.AreEqual(HttpStatusCode.Redirect, await VisitAsync(_factory, "unfurl", "Mozilla/5.0 (Macintosh) Safari/605.1.15"));
         Assert.AreEqual(HttpStatusCode.Gone, await VisitAsync(_factory, "unfurl", "Mozilla/5.0 (Macintosh) Safari/605.1.15"));
+    }
+
+    [TestMethod]
+    [DataRow("Sec-Purpose", "prefetch")]
+    [DataRow("Sec-Purpose", "prefetch;prerender")]
+    [DataRow("Purpose", "prefetch")]
+    public async Task Browser_prefetches_are_refused_and_use_nothing(string header, string value)
+    {
+        await CreateAsync(_admin, new CreateLinkRequest("https://example.com/file", "prefetched", MaxClicks: 1));
+        var client = _factory.CreateUnauthedClient();
+        client.DefaultRequestHeaders.TryAddWithoutValidation(header, value);
+        var res = await client.GetAsync("/prefetched");
+        Assert.AreEqual(HttpStatusCode.Forbidden, res.StatusCode);
+        Assert.IsNull(res.Headers.Location);
+        Assert.AreEqual(0, (await StoredAsync("prefetched")).Uses);
+
+        Assert.AreEqual(HttpStatusCode.Redirect, await VisitAsync(_factory, "prefetched"), "the real visit still works");
     }
 
     [TestMethod]
@@ -227,6 +248,39 @@ public sealed class ClickLimitTests : IDisposable
 
         Assert.AreEqual(3, (await Task.WhenAll(attempts)).Sum());
         Assert.AreEqual(3, (await StoredAsync("dbrace")).Uses);
+    }
+
+    [TestMethod]
+    public async Task When_the_database_cannot_be_reached_the_visit_fails_closed_with_503()
+    {
+        // Nothing listens on port 1, so the conditional update can't run.
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql("Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=2").Options;
+        await using var db = new AppDbContext(options);
+        var http = new DefaultHttpContext { RequestServices = _factory.Services };
+        var link = new Link { Id = 1, Code = "offline", Url = "https://example.com", MaxClicks = 1 };
+
+        var result = await ClickLimit.GateAsync(http, db, link, "Desktop", NullLogger.Instance);
+
+        Assert.IsInstanceOfType<ProblemHttpResult>(result);
+        Assert.AreEqual(StatusCodes.Status503ServiceUnavailable, ((ProblemHttpResult)result).StatusCode);
+        Assert.IsFalse(http.Response.Headers.ContainsKey("Location"));
+    }
+
+    [TestMethod]
+    public async Task Clearing_the_limit_resets_uses_made_after_the_link_was_read()
+    {
+        await CreateAsync(_admin, new CreateLinkRequest("https://example.com", "clearrace", MaxClicks: 5));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        // The edit has read the link (Uses 0) when a visit uses one.
+        var loaded = await db.Links.SingleAsync(l => l.Code == "clearrace");
+        Assert.AreEqual(HttpStatusCode.Redirect, await VisitAsync(_factory, "clearrace"));
+        loaded.MaxClicks = null;
+        loaded.Uses = 0;
+        db.Entry(loaded).Property(l => l.Uses).IsModified = true;
+        await db.SaveChangesAsync();
+        Assert.AreEqual(0, (await StoredAsync("clearrace")).Uses);
     }
 
     [TestMethod]
@@ -368,6 +422,9 @@ public sealed class ClickLimitTests : IDisposable
         var profile = await ada.GetFromJsonAsync<JsonElement>("/api/profile");
         Assert.AreEqual(3, profile.GetProperty("links").GetInt32());
         Assert.AreEqual(2, profile.GetProperty("activeLinks").GetInt32());
+
+        var overview = await _admin.GetFromJsonAsync<JsonElement>("/api/admin/overview");
+        Assert.AreEqual(1, overview.GetProperty("expiredLinks").GetInt32(), "the admin's expired count includes used-up links");
     }
 
     [TestMethod]

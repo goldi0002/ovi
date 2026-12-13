@@ -68,13 +68,11 @@ public static class AuthEndpoints
             var totals = await mine.GroupBy(_ => 1).Select(g => new
             {
                 Links = g.Count(),
-                // Like the "active" filter on the Links page: neither expired nor used up.
-                Active = g.Count(l => (l.ExpiresAt == null || l.ExpiresAt > now) && (l.MaxClicks == null || l.Uses < l.MaxClicks)),
                 Clicks = g.Sum(l => (long)l.Clicks),
             }).FirstOrDefaultAsync();
 
             return Results.Ok(new ProfileResponse(user.Name, user.Email, user.Provider, caller is Caller.Admin, user.CreatedAt, user.LastLoginAt,
-                totals?.Links ?? 0, totals?.Active ?? 0, totals?.Clicks ?? 0));
+                totals?.Links ?? 0, await mine.CountAsync(Link.WorkingAt(now)), totals?.Clicks ?? 0));
         })
         .RequireRateLimiting(RateLimits.Read)
         .Produces<ProfileResponse>()

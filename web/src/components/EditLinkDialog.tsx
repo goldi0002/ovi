@@ -127,11 +127,12 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
             </label>
             <input
               id="edit-max-clicks"
-              type="number"
+              // Text, not number: a number box reads "1,000" or "1e" as empty, which would remove the limit.
+              // Anything typed is sent, and the server explains what it accepts.
+              type="text"
               inputMode="numeric"
-              min={1}
-              max={MAX_CLICK_LIMIT}
-              step={1}
+              autoComplete="off"
+              maxLength={String(MAX_CLICK_LIMIT).length + 2}
               placeholder="No limit"
               value={maxClicks}
               onChange={(e) => setMaxClicks(e.target.value)}

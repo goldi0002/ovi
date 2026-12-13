@@ -102,6 +102,7 @@ public static class LinkEndpoints
                 (link, ownerBlocked) = (cached.Link, cached.OwnerBlocked);
             else
             {
+                var generation = cache.Generation;
                 try
                 {
                     link = await db.Links.AsNoTracking().FirstOrDefaultAsync(l => l.Code == code);
@@ -114,7 +115,7 @@ public static class LinkEndpoints
                     (link, ownerBlocked) = (cached.Link, cached.OwnerBlocked);
                 }
                 if (link is null) cache.Remove(code);
-                else if (!ReferenceEquals(link, cached?.Link)) cache.Set(code, link, ownerBlocked);
+                else if (!ReferenceEquals(link, cached?.Link)) cache.Set(code, link, ownerBlocked, generation);
             }
             if (link is null) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.NotFound, Results.NotFound());
             if (link.IsExpired(now)) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Expired, Expired());
@@ -289,8 +290,8 @@ public static class LinkEndpoints
         // behaves like an expired one, so it is listed with them.
         visible = filter switch
         {
-            StatusFilter.Active => visible.Where(l => (l.ExpiresAt == null || l.ExpiresAt > now) && (l.MaxClicks == null || l.Uses < l.MaxClicks)),
-            StatusFilter.Expired => visible.Where(l => (l.ExpiresAt != null && l.ExpiresAt <= now) || (l.MaxClicks != null && l.Uses >= l.MaxClicks)),
+            StatusFilter.Active => visible.Where(Link.WorkingAt(now)),
+            StatusFilter.Expired => visible.Where(Link.StoppedAt(now)),
             _ => visible,
         };
 
@@ -301,8 +302,7 @@ public static class LinkEndpoints
         {
             LinkSort.Clicks => visible.OrderByDescending(l => l.Clicks).ThenByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id),
             LinkSort.Expiring => visible
-                .OrderBy(l => (l.ExpiresAt != null && l.ExpiresAt <= now) || (l.MaxClicks != null && l.Uses >= l.MaxClicks) ? 2
-                    : l.ExpiresAt == null ? 1 : 0)
+                .OrderBy(Link.ExpiryGroupAt(now))
                 .ThenBy(l => l.ExpiresAt).ThenByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id),
             _ => visible.OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id),
         };
@@ -588,6 +588,8 @@ public static class LinkEndpoints
         {
             link.MaxClicks = null;
             link.Uses = 0;
+            // Written even when the loaded value was already 0, in case a visit used one since it was read.
+            db.Entry(link).Property(l => l.Uses).IsModified = true;
         }
         else if (request.MaxClicks is not null) link.MaxClicks = request.MaxClicks;
         // Only the changed columns are written, so clicks (and uses) counted meanwhile aren't lost.

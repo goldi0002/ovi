@@ -58,7 +58,7 @@ describe("click limit on the create card", () => {
     expect(within(result).getByText("One-time link: it opens once.")).toBeInTheDocument();
     const post = fetchMock.mock.calls.find(([u2, init]) => init?.method === "POST" && String(u2) === "/api/links")!;
     expect(JSON.parse(String(post[1]!.body)).maxClicks).toBe(1);
-    expect(screen.getByLabelText(/Click limit/)).toHaveValue(null);
+    expect(screen.getByLabelText(/Click limit/)).toHaveValue("");
   });
 
   it("leaves maxClicks out when the box is empty", async () => {
@@ -118,7 +118,7 @@ describe("click limit in the links list and edit dialog", () => {
     await user.click(screen.getByRole("button", { name: "Edit /once" }));
     const dialog = screen.getByRole("dialog", { name: "Edit /once" });
     const box = within(dialog).getByLabelText(/Click limit/);
-    expect(box).toHaveValue(1);
+    expect(box).toHaveValue("1");
     expect(box).toHaveAccessibleDescription(/Used up\. Uses already made count toward a new limit/);
     await user.clear(box);
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -126,6 +126,24 @@ describe("click limit in the links list and edit dialog", () => {
     expect(await within(screen.getByRole("table")).findByText("Active")).toBeInTheDocument();
     const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH")!;
     expect(JSON.parse(String(patch[1]!.body))).toEqual({ clearMaxClicks: true });
+  });
+
+  it("never removes a limit because of a badly typed number", async () => {
+    const { fetchMock } = fakeApi({ links: [link({ code: "once", maxClicks: 1, usesLeft: 0 })] });
+    const user = await renderTable();
+    await user.click(screen.getByRole("button", { name: "Edit /once" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit /once" });
+    const box = within(dialog).getByLabelText(/Click limit/);
+    await user.clear(box);
+    await user.type(box, "1,000");
+    expect(box).toHaveValue("1,000");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(box).toHaveAttribute("aria-invalid", "true"));
+    expect(box).toHaveAccessibleDescription("The click limit must be a whole number from 1 to 1,000,000.");
+    const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH")!;
+    expect(JSON.parse(String(patch[1]!.body))).toEqual({ maxClicks: 0 });
+    expect(within(screen.getByRole("table")).getByText("Used up")).toBeInTheDocument();
   });
 
   it("shows the API's error next to the limit", async () => {

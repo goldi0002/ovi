@@ -290,11 +290,10 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
                   Click limit <span className="font-normal text-muted">(optional)</span>
                 </span>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  min={1}
-                  max={MAX_CLICK_LIMIT}
-                  step={1}
+                  autoComplete="off"
+                  maxLength={String(MAX_CLICK_LIMIT).length + 2}
                   placeholder="No limit"
                   value={maxClicks}
                   onChange={(e) => setMaxClicks(e.target.value)}
