@@ -413,7 +413,7 @@ public sealed class PasswordLinkTests
 
         var user = await factory.CreateUserClientAsync();
         var res = await user.PostAsJsonAsync("/api/links",
-            new CreateLinkRequest("https://example.com", "dies1", factory.Time.GetUtcNow().AddHours(1), Secret));
+            new CreateLinkRequest("https://example.com", "dies1", factory.Time.GetUtcNow().AddHours(1), Password: Secret));
         Assert.AreEqual(HttpStatusCode.Created, res.StatusCode);
         await CreateProtectedAsync(factory, "block1");
         await InDb(factory, db => db.Links.Where(l => l.Code == "block1").ExecuteUpdateAsync(s => s.SetProperty(l => l.Url, "https://banned.example/x")));
@@ -653,6 +653,73 @@ public sealed class PasswordLinkTests
         }
     }
 
+    // ---- With a click limit (#68) ----
+
+    private static async Task CreateOneTimeProtectedAsync(OviApiFactory factory, string code)
+    {
+        var res = await (await factory.CreateUserClientAsync()).PostAsJsonAsync("/api/links",
+            new CreateLinkRequest("https://example.com/secret-page", code, MaxClicks: 1, Password: Secret));
+        Assert.AreEqual(HttpStatusCode.Created, res.StatusCode, await res.Content.ReadAsStringAsync());
+    }
+
+    [TestMethod]
+    public async Task A_protected_one_time_link_opens_once_with_the_right_password()
+    {
+        using var factory = new OviApiFactory();
+        await CreateOneTimeProtectedAsync(factory, "once1");
+        var visitor = factory.CreateUnauthedClient();
+
+        // Showing the form uses nothing, however often.
+        for (var i = 0; i < 3; i++)
+            Assert.AreEqual(HttpStatusCode.Unauthorized, (await visitor.SendAsync(Get("/once1"))).StatusCode);
+        Assert.AreEqual(0, (await LinkAsync(factory, "once1")).Uses, "the password page uses nothing");
+
+        // A wrong password uses nothing.
+        Assert.AreEqual(HttpStatusCode.Unauthorized, (await visitor.SendAsync(Unlock("once1", "not it"))).StatusCode);
+        Assert.AreEqual(0, (await LinkAsync(factory, "once1")).Uses, "a wrong password uses nothing");
+
+        // The right one opens it, uses the one use and isn't cacheable.
+        var opened = await visitor.SendAsync(Unlock("once1", Secret));
+        Assert.AreEqual(HttpStatusCode.SeeOther, opened.StatusCode);
+        Assert.AreEqual("https://example.com/secret-page", opened.Headers.Location!.ToString());
+        Assert.AreEqual("no-store", opened.Headers.CacheControl!.ToString());
+        Assert.AreEqual(1, (await LinkAsync(factory, "once1")).Uses);
+        Assert.AreEqual(1, await InDb(factory, db => db.Clicks.CountAsync()));
+
+        // Then it's gone: the right password again gets 410, and so does the form.
+        var again = await visitor.SendAsync(Unlock("once1", Secret));
+        Assert.AreEqual(HttpStatusCode.Gone, again.StatusCode);
+        Assert.IsNull(again.Headers.Location);
+        Assert.IsFalse((await again.Content.ReadAsStringAsync()).Contains("example.com", StringComparison.Ordinal));
+        var form = await visitor.SendAsync(Get("/once1"));
+        Assert.AreEqual(HttpStatusCode.Gone, form.StatusCode, "a used-up link says so instead of asking for its password");
+        Assert.AreEqual(1, (await LinkAsync(factory, "once1")).Uses);
+        Assert.AreEqual(1, await InDb(factory, db => db.Clicks.CountAsync()));
+    }
+
+    [TestMethod]
+    public async Task Bots_and_prefetches_with_the_right_password_are_refused_and_use_nothing()
+    {
+        using var factory = new OviApiFactory();
+        await CreateOneTimeProtectedAsync(factory, "once2");
+
+        var bot = factory.CreateUnauthedClient();
+        bot.DefaultRequestHeaders.UserAgent.ParseAdd("Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)");
+        var botRes = await bot.SendAsync(Unlock("once2", Secret));
+        Assert.AreEqual(HttpStatusCode.Forbidden, botRes.StatusCode);
+        Assert.IsNull(botRes.Headers.Location);
+
+        var prefetch = Unlock("once2", Secret);
+        prefetch.Headers.Add("Sec-Purpose", "prefetch");
+        var prefetchRes = await factory.CreateUnauthedClient().SendAsync(prefetch);
+        Assert.AreEqual(HttpStatusCode.Forbidden, prefetchRes.StatusCode);
+        Assert.IsNull(prefetchRes.Headers.Location);
+
+        Assert.AreEqual(0, (await LinkAsync(factory, "once2")).Uses);
+        Assert.AreEqual(0, await InDb(factory, db => db.Clicks.CountAsync()));
+        Assert.AreEqual(HttpStatusCode.SeeOther, (await factory.CreateUnauthedClient().SendAsync(Unlock("once2", Secret))).StatusCode, "a person still gets the one use");
+    }
+
     // ---- The throttle on its own ----
 
     private static LinkPasswordThrottle Throttle(FakeTimeProvider time, int perClient, int perLink, int maxTracked = LinkPasswordThrottle.DefaultMaxTracked) =>
@@ -700,6 +767,26 @@ public sealed class PasswordLinkTests
         }
         Assert.AreEqual(LinkPasswordThrottle.Attempt.Refused, throttle.TryBeginAttempt("2001:db8:99::/64", 7));
         Assert.AreEqual(LinkPasswordThrottle.Attempt.Allowed, throttle.TryBeginAttempt("2001:db8:99::/64", 8), "its own budget wasn't spent");
+    }
+
+    [TestMethod]
+    public void A_grace_try_with_the_right_password_gives_back_its_slot_in_the_links_grace_cap()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var throttle = Throttle(time, perClient: 10, perLink: 2);
+        for (var i = 0; i < 2; i++) Fail(throttle, $"10.0.0.{i}", 7);
+
+        // The owner's own grace try succeeds, so it doesn't count toward the link's grace cap...
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Grace, throttle.TryBeginAttempt("owner", 7));
+        throttle.Succeeded(7, LinkPasswordThrottle.Attempt.Grace);
+
+        // ...leaving both grace tries this minute for others, and no more.
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.AreEqual(LinkPasswordThrottle.Attempt.Grace, throttle.TryBeginAttempt($"newcomer-{i}", 7));
+            throttle.Failed($"newcomer-{i}", 7);
+        }
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Refused, throttle.TryBeginAttempt("newcomer-9", 7));
     }
 
     [TestMethod]

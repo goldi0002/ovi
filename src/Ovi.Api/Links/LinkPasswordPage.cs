@@ -84,6 +84,8 @@ public static class LinkPasswordPage
         if (link.IsExpired(now)) return DeadLinkPage.Respond(http, DeadLinkState.Expired, LinkEndpoints.Expired());
         if (await LinkEndpoints.UnavailableAsync(db, link, blocked))
             return DeadLinkPage.Respond(http, DeadLinkState.Disabled, LinkEndpoints.Disabled());
+        // Used up: say so before taking a try (ClickLimit.GateAsync below is the check that counts).
+        if (link.IsUsedUp) return DeadLinkPage.Respond(http, DeadLinkState.Expired, ClickLimit.UsedUp());
 
         if (link.PasswordHash is { } hash)
         {
@@ -117,6 +119,12 @@ public static class LinkPasswordPage
             throttle.Succeeded(link.Id, attempt);
         }
         // (A link whose password was removed meanwhile simply opens.)
+
+        // A click-limited link uses one use here, only once the password is right, exactly as GET /{code} does for an
+        // open link: bots and prefetches get 403 and use nothing, a used-up link gets 410, and the 303 is never cached.
+        var (device, _) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
+        if (link.MaxClicks is not null && await ClickLimit.GateAsync(http, db, link, device, log) is { } refused)
+            return refused;
 
         await LinkEndpoints.RecordClickAsync(db, recorder, request, link, now, from, log);
         // 303, so the browser follows with a GET. Nothing is remembered: every visit needs the password again.

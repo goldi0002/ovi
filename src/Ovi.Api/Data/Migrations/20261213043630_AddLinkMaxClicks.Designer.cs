@@ -12,8 +12,8 @@ using Ovi.Api.Data;
 namespace Ovi.Api.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261213043826_AddLinkPassword")]
-    partial class AddLinkPassword
+    [Migration("20261213043630_AddLinkMaxClicks")]
+    partial class AddLinkMaxClicks
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -258,17 +258,19 @@ namespace Ovi.Api.Data.Migrations
                     b.Property<DateTime?>("LastClickedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int?>("OwnerId")
+                    b.Property<int?>("MaxClicks")
                         .HasColumnType("integer");
 
-                    b.Property<string>("PasswordHash")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
+                    b.Property<int?>("OwnerId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Url")
                         .IsRequired()
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)");
+
+                    b.Property<int>("Uses")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 

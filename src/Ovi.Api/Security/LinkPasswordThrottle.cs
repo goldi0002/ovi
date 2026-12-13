@@ -18,7 +18,7 @@ namespace Ovi.Api.Security;
 /// While a link is over its budget, a client that has had no wrong password on that link this minute still gets one try
 /// a minute (its own per-client budget still applies), so a real visitor isn't locked out for as long as an attacker keeps
 /// the link's budget used up. Grace tries are capped per link too (as many as the link's own budget), so an attacker
-/// with many addresses can't use them to lift the link's limit.
+/// with many addresses can't use them to lift the link's limit; a grace try with the right password gives its slot back.
 /// </para>
 /// <para>
 /// Separately, at most <c>RateLimits:LinkPasswordConcurrentChecks</c> passwords are checked at once on the whole server;
@@ -76,10 +76,14 @@ public sealed class LinkPasswordThrottle(TimeProvider time, IConfiguration confi
         return Attempt.Refused;
     }
 
-    /// <summary>The password was right: the link's slot goes back. The client's stays spent, since the check cost CPU.</summary>
+    /// <summary>
+    /// The password was right: the link's slot (or its grace slot) goes back, so real visitors don't use up the room
+    /// left for each other. The client's stays spent, since the check cost CPU.
+    /// </summary>
     public void Succeeded(int linkId, Attempt attempt)
     {
         if (attempt == Attempt.Allowed) Give(_links, linkId, Minute);
+        else if (attempt == Attempt.Grace) Give(_linkGrace, linkId, Minute);
     }
 
     /// <summary>The password was wrong: the slots stay spent, and this client gets no grace try on this link this minute.</summary>

@@ -8,7 +8,7 @@ Everything Ovi holds about an account can be downloaded, and the account can be 
 
 - the account: name, email and sign-in provider
 - the names and first characters of your API keys, never a key
-- every link, deleted ones marked with `deletedAt` and protected ones with `hasPassword` (never the password or its hash), and each click's time, referrer, device and browser
+- every link (with its click limit, `maxClicks`, and `uses` made under it), deleted ones marked with `deletedAt` and protected ones with `hasPassword` (never the password or its hash), and each click's time, referrer, device and browser
 - your link-in-bio page and how often each entry was followed
 
 The file is written as it is read, so a large account doesn't have to fit in memory. An account runs one export at a time; a second one gets 429 until the first finishes.

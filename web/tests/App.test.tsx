@@ -79,7 +79,7 @@ describe("App", () => {
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com/new");
-    await user.click(screen.getByRole("button", { name: "Code, expiry and password" }));
+    await user.click(screen.getByRole("button", { name: "Code, expiry, click limit and password" }));
     await user.type(screen.getByLabelText(/Custom code/), "fresh");
     await user.click(screen.getByRole("button", { name: "Shorten URL" }));
 
@@ -97,7 +97,7 @@ describe("App", () => {
     const user = await renderApp();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com");
-    await user.click(screen.getByRole("button", { name: "Code, expiry and password" }));
+    await user.click(screen.getByRole("button", { name: "Code, expiry, click limit and password" }));
     await user.type(screen.getByLabelText(/Custom code/), "taken");
     await user.click(screen.getByRole("button", { name: "Shorten URL" }));
 
@@ -109,7 +109,7 @@ describe("App", () => {
     const user = await renderApp();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com/private");
-    await user.click(screen.getByRole("button", { name: "Code, expiry and password" }));
+    await user.click(screen.getByRole("button", { name: "Code, expiry, click limit and password" }));
     const password = screen.getByLabelText(/^Password/);
     expect(password).toHaveAttribute("type", "password");
     await user.type(password, "open sesame");
@@ -131,7 +131,7 @@ describe("App", () => {
     const user = await renderApp();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com/private");
-    const toggle = screen.getByRole("button", { name: "Code, expiry and password" });
+    const toggle = screen.getByRole("button", { name: "Code, expiry, click limit and password" });
     await user.click(toggle);
     await user.type(screen.getByLabelText(/^Password/), "open sesame");
     await user.click(toggle);
@@ -148,7 +148,7 @@ describe("App", () => {
     const user = await renderApp();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com");
-    await user.click(screen.getByRole("button", { name: "Code, expiry and password" }));
+    await user.click(screen.getByRole("button", { name: "Code, expiry, click limit and password" }));
     expect(screen.getByLabelText(/^Password/)).toBeDisabled();
     expect(screen.getByText("Sign in to protect a link with a password.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Shorten URL" }));
@@ -244,7 +244,7 @@ describe("App", () => {
     const { fetchMock } = fakeApi();
     const user = await renderApp();
 
-    await user.click(screen.getByRole("button", { name: "Code, expiry and password" }));
+    await user.click(screen.getByRole("button", { name: "Code, expiry, click limit and password" }));
     expect(screen.getByLabelText(/Custom code/)).toBeDisabled();
     expect(screen.getByText("Sign in to choose your own code.")).toBeInTheDocument();
     expect(screen.getByText(/Free, no account needed. Links last 30 days/)).toBeInTheDocument();

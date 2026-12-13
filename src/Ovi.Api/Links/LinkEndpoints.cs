@@ -102,6 +102,7 @@ public static class LinkEndpoints
                 (link, ownerBlocked) = (cached.Link, cached.OwnerBlocked);
             else
             {
+                var generation = cache.Generation;
                 try
                 {
                     link = await db.Links.AsNoTracking().FirstOrDefaultAsync(l => l.Code == code);
@@ -113,30 +114,42 @@ public static class LinkEndpoints
                     log.LogWarning(ex, "Serving {Code} from the cache; the database didn't answer", code);
                     (link, ownerBlocked) = (cached.Link, cached.OwnerBlocked);
                 }
-                if (link is null) cache.Remove(code);
-                else if (!ReferenceEquals(link, cached?.Link)) cache.Set(code, link, ownerBlocked);
+                // Only a cached code needs removing; an unknown one was never cached, and Remove moves the cache's
+                // generation, which anonymous requests for made-up codes must not be able to keep doing.
+                if (link is null) { if (cached is not null) cache.Remove(code); }
+                else if (!ReferenceEquals(link, cached?.Link)) cache.Set(code, link, ownerBlocked, generation);
             }
             if (link is null) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.NotFound, Results.NotFound());
             if (link.IsExpired(now)) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Expired, Expired());
             if (ownerBlocked || blocked.IsBlockedUrl(link.Url) || !LinkRules.IsWebUrl(link.Url))
                 return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Disabled, Disabled());
 
+            // A used-up link says so at once, rather than asking for a password it can no longer use (the database
+            // check in ClickLimit.GateAsync, on the redirect itself, is the one that counts).
+            if (link.IsUsedUp) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Expired, ClickLimit.UsedUp());
             // Protected links never redirect from here, cached or not: the visitor gets the password form (POST /{code}).
             if (link.PasswordHash is not null) return LinkPasswordPage.Prompt(request.HttpContext, link.Code);
 
+            var (device, _) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
+            // A click-limited link checks and uses its limit in the database, never from the cache.
+            if (link.MaxClicks is not null && await ClickLimit.GateAsync(request.HttpContext, db, link, device, log) is { } refused)
+                return refused;
             await RecordClickAsync(db, recorder, request, link, now, ClientInfo.ParseReferrer(request.Headers.Referer), log);
             return Results.Redirect(LinkRules.RedirectTarget(link.Url));
         })
         .Produces(StatusCodes.Status302Found)
+        .Produces(StatusCodes.Status403Forbidden)
         .Produces(StatusCodes.Status404NotFound)
         .Produces(StatusCodes.Status410Gone)
-        .Produces(StatusCodes.Status429TooManyRequests);
+        .Produces(StatusCodes.Status429TooManyRequests)
+        .Produces(StatusCodes.Status503ServiceUnavailable);
 
         pub.MapGet("/" + CodeRoute + "/qr", async (string code, AppDbContext db, ShortUrlBuilder urls, TimeProvider time, BlockedSites blocked) =>
         {
             var link = await db.Links.AsNoTracking().FirstOrDefaultAsync(l => l.Code == code);
             if (link is null) return Results.NotFound();
             if (link.IsExpired(time.GetUtcNow().UtcDateTime)) return Expired();
+            if (link.IsUsedUp) return ClickLimit.UsedUp();
             if (await UnavailableAsync(db, link, blocked)) return Disabled();
 
             using var data = QRCodeGenerator.GenerateQrCode(urls.For(link.Code), QRCodeGenerator.ECCLevel.M);
@@ -257,8 +270,8 @@ public static class LinkEndpoints
     }
 
     /// <param name="q">Optional search: links whose code or destination contains this, ignoring case (max 100 characters).</param>
-    /// <param name="status">"all" (the default), "active" (not expired) or "expired".</param>
-    /// <param name="sort">"newest" (the default), "clicks" (most clicked first) or "expiring" (soonest to expire first, then links that never expire, then expired ones). Ties fall back to newest.</param>
+    /// <param name="status">"all" (the default), "active" (not expired or used up) or "expired" (expired or used up).</param>
+    /// <param name="sort">"newest" (the default), "clicks" (most clicked first) or "expiring" (soonest to expire first, then links that never expire, then expired and used-up ones). Ties fall back to newest.</param>
     private static async Task<IResult> ListLinks(HttpContext http, AppDbContext db, ShortUrlBuilder urls, TimeProvider time,
         int page = 1, int pageSize = 50, string? q = null, string? status = null, string? sort = null)
     {
@@ -293,11 +306,12 @@ public static class LinkEndpoints
         if (Search.ContainsPattern(q) is { } pattern)
             visible = visible.Where(l => EF.Functions.ILike(l.Code, pattern, "\\") || EF.Functions.ILike(l.Url, pattern, "\\"));
         var now = time.GetUtcNow().UtcDateTime;
-        // The same rule as Link.IsExpired, written so it runs in the database.
+        // The same rules as Link.IsExpired and Link.IsUsedUp, written so they run in the database. A used-up link
+        // behaves like an expired one, so it is listed with them.
         visible = filter switch
         {
-            StatusFilter.Active => visible.Where(l => l.ExpiresAt == null || l.ExpiresAt > now),
-            StatusFilter.Expired => visible.Where(l => l.ExpiresAt != null && l.ExpiresAt <= now),
+            StatusFilter.Active => visible.Where(Link.WorkingAt(now)),
+            StatusFilter.Expired => visible.Where(Link.StoppedAt(now)),
             _ => visible,
         };
 
@@ -308,7 +322,7 @@ public static class LinkEndpoints
         {
             LinkSort.Clicks => visible.OrderByDescending(l => l.Clicks).ThenByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id),
             LinkSort.Expiring => visible
-                .OrderBy(l => l.ExpiresAt == null ? 1 : l.ExpiresAt > now ? 0 : 2)
+                .OrderBy(Link.ExpiryGroupAt(now))
                 .ThenBy(l => l.ExpiresAt).ThenByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id),
             _ => visible.OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id),
         };
@@ -348,6 +362,8 @@ public static class LinkEndpoints
             errors["expiresAt"] = [expiryProblem];
         if (anonymous) expiresAt ??= LinkRules.LatestExpiry(now, anonymous);
 
+        if (LinkRules.MaxClicksProblem(request.MaxClicks, anonymous) is { } maxClicksProblem)
+            errors["maxClicks"] = [maxClicksProblem];
         if (request.Password is not null && LinkRules.PasswordProblem(request.Password, anonymous) is { } passwordProblem)
             errors["password"] = [passwordProblem];
 
@@ -370,6 +386,7 @@ public static class LinkEndpoints
             return NoCodes();
 
         var link = NewLink(uri!, code, now, expiresAt, caller);
+        link.MaxClicks = request.MaxClicks;
         // Hashed only now, after every other check, since PBKDF2 is deliberately slow.
         if (request.Password is not null) link.PasswordHash = LinkPasswords.Hash(request.Password);
         db.Links.Add(link);
@@ -547,7 +564,7 @@ public static class LinkEndpoints
     private enum LinkSort { Newest, Clicks, Expiring }
 
     /// <summary>
-    /// Changes where a link goes, when it expires and its password. The code, clicks and stats stay. Who may do it follows the same rule
+    /// Changes where a link goes, when it expires, how many times it can be used and its password. The code, clicks and stats stay. Who may do it follows the same rule
     /// as delete: the owner or the admin; anyone else gets 404.
     /// </summary>
     private static async Task<IResult> UpdateLink(
@@ -556,10 +573,11 @@ public static class LinkEndpoints
     {
         if (Caller.From(http) is not { SignedIn: true } caller) return SignInRequired();
         if (request is null || (request.Url is null && request.ExpiresAt is null && !request.ClearExpiry
+                                && request.MaxClicks is null && !request.ClearMaxClicks
                                 && request.Password is null && !request.ClearPassword))
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["body"] = ["Send a JSON body with a url, an expiresAt, clearExpiry: true, a password or clearPassword: true."]
+                ["body"] = ["Send a JSON body with a url, an expiresAt, clearExpiry: true, a maxClicks, clearMaxClicks: true, a password or clearPassword: true."]
             });
 
         var link = await db.Links.VisibleTo(caller).FirstOrDefaultAsync(l => l.Code == code);
@@ -580,6 +598,10 @@ public static class LinkEndpoints
         else if (LinkRules.ExpiryProblem(expiresAt, now, link.Anonymous) is { } expiryProblem)
             errors["expiresAt"] = [expiryProblem];
 
+        if (request.ClearMaxClicks && request.MaxClicks is not null)
+            errors["maxClicks"] = ["Send either a maxClicks or clearMaxClicks, not both."];
+        else if (LinkRules.MaxClicksProblem(request.MaxClicks, link.Anonymous) is { } maxClicksProblem)
+            errors["maxClicks"] = [maxClicksProblem];
         if (request.ClearPassword && request.Password is not null)
             errors["password"] = ["Send either a password or clearPassword, not both."];
         else if (request.Password is not null && LinkRules.PasswordProblem(request.Password, link.Anonymous) is { } passwordProblem)
@@ -595,9 +617,19 @@ public static class LinkEndpoints
         if (uri is not null) link.Url = uri.AbsoluteUri;
         if (request.ClearExpiry) link.ExpiresAt = null;
         else if (expiresAt is not null) link.ExpiresAt = expiresAt;
+        // A new limit keeps the uses already made (raise it to give more, lower it to stop the link sooner). Removing
+        // the limit starts the count again, so a limit added later counts from zero.
+        if (request.ClearMaxClicks)
+        {
+            link.MaxClicks = null;
+            link.Uses = 0;
+            // Written even when the loaded value was already 0, in case a visit used one since it was read.
+            db.Entry(link).Property(l => l.Uses).IsModified = true;
+        }
+        else if (request.MaxClicks is not null) link.MaxClicks = request.MaxClicks;
         if (request.ClearPassword) link.PasswordHash = null;
         else if (request.Password is not null) link.PasswordHash = LinkPasswords.Hash(request.Password);
-        // Only the changed columns are written, so clicks counted meanwhile aren't lost.
+        // Only the changed columns are written, so clicks (and uses) counted meanwhile aren't lost.
         await db.SaveChangesAsync();
         cache.Remove(code);
 

@@ -1,7 +1,7 @@
 import { ChartColumn, ChevronLeft, ChevronRight, Copy, Download, Link2, Lock, Pencil, Plus, QrCode, RefreshCw, SearchX, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, isExpired, type Link, type LinkSort, type LinkStatus, type OviApi, type Page } from "../api";
-import { displayUrl, formatDateTime, formatRelative } from "../format";
+import { ApiError, isExpired, isUsedUp, type Link, type LinkSort, type LinkStatus, type OviApi, type Page } from "../api";
+import { displayUrl, formatDateTime, formatRelative, usesLeftText } from "../format";
 import { downloadLinksCsv, shortLinksText } from "../linksExport";
 import { AppLink, navigate, PAGES, useSearch } from "../router";
 import { button, card, errorBox, iconButton, input } from "../ui";
@@ -51,19 +51,26 @@ interface Props {
 const th = "border-b border-line px-4 py-2.5 text-left text-xs font-medium text-muted first:pl-5 last:pr-5";
 const td = "px-4 py-3 align-middle first:pl-5 last:pr-5 max-md:p-0 max-md:first:pl-0 max-md:last:pr-0";
 
-/** Whether a link works, and until when. */
+/** Whether a link works, until when, and how many uses it has left. */
 export function Status({ link }: { link: Link }) {
+  if (isUsedUp(link)) return <Badge dot>Used up</Badge>;
   if (isExpired(link)) return <Badge dot>Expired</Badge>;
-  if (link.expiresAt)
-    return (
-      <Badge dot tone="warning" title={formatDateTime(link.expiresAt)}>
-        Expires {formatRelative(link.expiresAt)}
-      </Badge>
-    );
-  return (
+  const uses = usesLeftText(link);
+  const state = link.expiresAt ? (
+    <Badge dot tone="warning" title={formatDateTime(link.expiresAt)}>
+      Expires {formatRelative(link.expiresAt)}
+    </Badge>
+  ) : (
     <Badge dot tone="success">
       Active
     </Badge>
+  );
+  if (!uses) return state;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      {state}
+      <span className="text-xs text-muted tabular-nums">{uses}</span>
+    </span>
   );
 }
 

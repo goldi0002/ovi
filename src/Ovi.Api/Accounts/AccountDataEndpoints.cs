@@ -170,6 +170,9 @@ public static class AccountDataEndpoints
             w.WriteNumber("clicks", l.Clicks);
             w.WriteString("createdAt", l.CreatedAt);
             WriteDate(w, "expiresAt", l.ExpiresAt);
+            if (l.MaxClicks is { } maxClicks) w.WriteNumber("maxClicks", maxClicks);
+            else w.WriteNull("maxClicks");
+            w.WriteNumber("uses", l.Uses);
             WriteDate(w, "lastClickedAt", l.LastClickedAt);
             WriteDate(w, "deletedAt", l.DeletedAt);
             w.WriteEndObject();
