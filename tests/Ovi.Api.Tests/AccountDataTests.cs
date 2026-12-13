@@ -201,6 +201,10 @@ public sealed class AccountDataTests : IDisposable
         await ClickAsync("ada-one");
         await ClickAsync("bob-one");
         var key = await (await ada.PostAsJsonAsync("/api/keys", new CreateApiKeyRequest("CLI"))).Content.ReadFromJsonAsync<CreatedApiKeyResponse>();
+        // Tags are free text the owner chose, so they go with the account too, deleted link or not.
+        Assert.AreEqual(HttpStatusCode.OK, (await ada.PatchAsJsonAsync("/api/links/ada-one", new UpdateLinkRequest(Tags: ["divorce-lawyer"]))).StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, (await ada.PatchAsJsonAsync("/api/links/ada-two", new UpdateLinkRequest(Tags: ["job-hunt"]))).StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, (await bob.PatchAsJsonAsync("/api/links/bob-one", new UpdateLinkRequest(Tags: ["bobs"]))).StatusCode);
         await ada.DeleteAsync("/api/links/ada-two"); // already soft-deleted: its destination must go too
 
         Assert.AreEqual(HttpStatusCode.NoContent, (await DeleteAccount(ada)).StatusCode);
@@ -210,6 +214,8 @@ public sealed class AccountDataTests : IDisposable
         var adas = await InDb(db => db.Links.IgnoreQueryFilters().Where(l => l.Code.StartsWith("ada-")).ToListAsync());
         Assert.AreEqual(2, adas.Count, "the codes stay reserved");
         Assert.IsTrue(adas.All(l => l.Url == "" && l.DeletedAt != null && l.OwnerId == null && l.Clicks == 0 && l.LastClickedAt == null));
+        Assert.IsTrue(adas.All(l => l.Tags.Length == 0), "tags are erased with the account");
+        CollectionAssert.AreEqual(new[] { "bobs" }, (await InDb(db => db.Links.SingleAsync(l => l.Code == "bob-one"))).Tags, "other accounts keep theirs");
         Assert.AreEqual(1, await InDb(db => db.Clicks.CountAsync()), "only bob's click is left");
         var text = await InDb(async db => string.Join("|", await db.Links.IgnoreQueryFilters().Select(l => l.Url).ToListAsync()));
         Assert.IsFalse(text.Contains("adas-private-page"));

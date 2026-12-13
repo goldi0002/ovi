@@ -159,10 +159,10 @@ public static class LinkRules
         {
             if (NormalizeTag(tag) is not { } t)
                 return $"Each tag must be 1-{MaxTagLength} characters of {TagCharacters}.";
-            unique.Add(t);
+            // Stop as soon as there are too many, so a body full of tags isn't worked through to the end.
+            if (unique.Add(t) && unique.Count > MaxTags)
+                return $"A link can have at most {MaxTags} tags.";
         }
-        if (unique.Count > MaxTags)
-            return $"A link can have at most {MaxTags} tags.";
         normalized = [.. unique];
         return null;
     }

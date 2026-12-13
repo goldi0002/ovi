@@ -77,6 +77,7 @@ public static class AccountDataEndpoints
                 .SetProperty(l => l.Url, "")
                 .SetProperty(l => l.Clicks, 0)
                 .SetProperty(l => l.LastClickedAt, (DateTime?)null)
+                .SetProperty(l => l.Tags, Array.Empty<string>())
                 .SetProperty(l => l.DeletedAt, l => l.DeletedAt ?? now)
                 .SetProperty(l => l.OwnerId, (int?)null));
             var removed = await db.Users.Where(u => u.Id == id).ExecuteDeleteAsync(); // API keys go with it

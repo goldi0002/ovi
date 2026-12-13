@@ -18,7 +18,7 @@ The file is written as it is read, so a large account doesn't have to fit in mem
 `DELETE /api/profile` with `{"confirm": "delete"}` (400 without it) deletes the account and returns 204. It:
 
 - removes the account, its API keys, its link-in-bio page and all click history
-- erases where each link pointed, and keeps the short codes as deleted links, so nobody can take over a printed or shared code
+- erases where each link pointed and its tags, and keeps the short codes as deleted links, so nobody can take over a printed or shared code
 - keeps open abuse reports about those links
 - signs every device out
 
