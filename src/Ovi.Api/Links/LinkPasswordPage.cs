@@ -26,16 +26,18 @@ public static class LinkPasswordPage
     {
         // A plain form post: no session cookie is read and no account acts, so it is not part of the JSON API and its
         // X-Ovi-Request rule (see the decision record for why that is safe). Guesses are limited by LinkPasswordThrottle
-        // on top of the usual per-client redirect limit.
+        // on top of the usual per-client redirect limit. Cross-site browser posts are refused (IsCrossSite).
         app.MapPost("/" + LinkEndpoints.CodeRoute, Unlock)
             .WithTags("Public")
             .RequireRateLimiting(RateLimits.Redirect)
             .Produces(StatusCodes.Status303SeeOther)
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status410Gone)
-            .Produces(StatusCodes.Status429TooManyRequests);
+            .Produces(StatusCodes.Status429TooManyRequests)
+            .Produces(StatusCodes.Status503ServiceUnavailable);
 
         // Codes never contain a dot, so this can't shadow a short link.
         app.MapGet(StylesheetPath, (HttpContext ctx) =>
@@ -51,13 +53,24 @@ public static class LinkPasswordPage
             StatusCodes.Status401Unauthorized, "This link is protected by a password.");
 
     private static async Task<IResult> Unlock(string code, HttpRequest request, AppDbContext db, TimeProvider time, BlockedSites blocked,
-        ClickRecorder recorder, LinkPasswordThrottle throttle, ILogger<Link> log)
+        ClickRecorder recorder, LinkPasswordThrottle throttle, ShortUrlBuilder urls, ILogger<Link> log)
     {
         var http = request.HttpContext;
-        if (!request.HasFormContentType)
-            return Results.Problem(statusCode: StatusCodes.Status400BadRequest,
-                title: $"Send the password as a form field named \"{PasswordField}\".");
-        var form = await request.ReadFormAsync(http.RequestAborted);
+        // The form is only ever posted from Ovi's own page, so a browser post from another site is refused: it could
+        // spend a visitor's budget (locking them out) or count a click with a made-up referrer.
+        if (IsCrossSite(request, urls))
+            return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Open the short link and enter the password there.");
+        if (!request.HasFormContentType) return NoForm();
+        IFormCollection form;
+        try
+        {
+            form = await request.ReadFormAsync(http.RequestAborted);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException)
+        {
+            // A broken multipart body, no boundary, or too many fields: the client's mistake, not a 500.
+            return NoForm();
+        }
         var password = form[PasswordField].ToString();
         // The site the visitor came from, as the form carried it over. Only a host survives ParseReferrer.
         var from = form[FromField].ToString() is { Length: > 0 and <= ClientInfo.MaxReferrerLength } f
@@ -74,20 +87,34 @@ public static class LinkPasswordPage
 
         if (link.PasswordHash is { } hash)
         {
-            // Checked before the password, so a locked-out guesser learns nothing, not even from a right guess.
+            // The try is counted before the password is checked, atomically, so parallel requests can't slip past the
+            // limit, and a locked-out guesser learns nothing, not even from a right guess.
             var client = ClientKey.For(http.Connection.RemoteIpAddress);
-            if (throttle.TooManyFailures(client, link.Id))
+            var attempt = throttle.TryBeginAttempt(client, link.Id);
+            if (attempt == LinkPasswordThrottle.Attempt.Refused)
             {
                 http.Response.Headers.RetryAfter = throttle.SecondsUntilReset().ToString(System.Globalization.CultureInfo.InvariantCulture);
-                return Respond(http, link.Code, from, "Too many wrong passwords. Wait a minute, then try again.",
-                    StatusCodes.Status429TooManyRequests, "Too many wrong passwords; try again in a minute.");
+                return Respond(http, link.Code, from, "Too many tries. Wait a minute, then try again.",
+                    StatusCodes.Status429TooManyRequests, "Too many password tries; try again in a minute.");
             }
-            if (!LinkPasswords.Matches(hash, password))
+            // PBKDF2 is slow on purpose: only so many checks run at once, and the rest are turned away rather than queued.
+            if (!throttle.TryEnterCheck())
             {
-                throttle.RecordFailure(client, link.Id);
+                throttle.NotChecked(client, link.Id, attempt);
+                http.Response.Headers.RetryAfter = "1";
+                return Respond(http, link.Code, from, "Ovi is busy. Try again in a moment.",
+                    StatusCodes.Status503ServiceUnavailable, "Busy checking passwords; try again in a moment.");
+            }
+            bool right;
+            try { right = LinkPasswords.Matches(hash, password); }
+            finally { throttle.ExitCheck(); }
+            if (!right)
+            {
+                throttle.Failed(client, link.Id);
                 return Respond(http, link.Code, from, "That password isn't right. Check it and try again.",
                     StatusCodes.Status401Unauthorized, "Wrong password.");
             }
+            throttle.Succeeded(link.Id, attempt);
         }
         // (A link whose password was removed meanwhile simply opens.)
 
@@ -96,6 +123,26 @@ public static class LinkPasswordPage
         http.Response.Headers[HeaderNames.CacheControl] = "no-store";
         http.Response.Headers.Location = LinkRules.RedirectTarget(link.Url);
         return Results.StatusCode(StatusCodes.Status303SeeOther);
+    }
+
+    private static IResult NoForm() =>
+        Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: $"Send the password as a form field named \"{PasswordField}\".");
+
+    /// <summary>
+    /// True for a browser post that didn't come from Ovi's own page: <c>Sec-Fetch-Site</c> other than <c>same-origin</c>, or
+    /// an <c>Origin</c> whose host is neither this request's host nor the configured public address. Clients that send
+    /// neither header (curl, scripts) aren't browsers acting for someone else, so they pass. Only the host is compared,
+    /// since behind a proxy the request's scheme may not be the one the browser used.
+    /// </summary>
+    private static bool IsCrossSite(HttpRequest request, ShortUrlBuilder urls)
+    {
+        if (request.Headers.TryGetValue("Sec-Fetch-Site", out var site) &&
+            !string.Equals(site.ToString(), "same-origin", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (!request.Headers.TryGetValue(HeaderNames.Origin, out var origin)) return false;
+        if (!Uri.TryCreate(origin.ToString(), UriKind.Absolute, out var from)) return true; // "null" and anything odd
+        return !string.Equals(from.Host, request.Host.Host, StringComparison.OrdinalIgnoreCase) &&
+               !string.Equals(from.Host, urls.ConfiguredBaseUrl?.Host, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The form (for a browser) or a problem response (for anything else), never cached or indexed.</summary>
@@ -112,7 +159,6 @@ public static class LinkPasswordPage
         // the destination can be any site. The page has no scripts and reflects nothing unencoded, so it adds little here.
         headers[HeaderNames.ContentSecurityPolicy] =
             "default-src 'none'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'";
-        headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         return Results.Text(Html(code, from, message), "text/html; charset=utf-8", System.Text.Encoding.UTF8, status);
     }
 

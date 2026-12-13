@@ -582,7 +582,7 @@ public static class LinkEndpoints
 
         if (request.ClearPassword && request.Password is not null)
             errors["password"] = ["Send either a password or clearPassword, not both."];
-        else if (request.Password is not null && LinkRules.PasswordProblem(request.Password, anonymous: false) is { } passwordProblem)
+        else if (request.Password is not null && LinkRules.PasswordProblem(request.Password, link.Anonymous) is { } passwordProblem)
             errors["password"] = [passwordProblem];
 
         if (errors.Count > 0) return Results.ValidationProblem(errors);

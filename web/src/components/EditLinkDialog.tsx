@@ -141,18 +141,23 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
                 aria-describedby={passwordError ? "edit-password-error" : "edit-password-note"}
                 className={`${input} font-normal`}
               />
-              {link.hasPassword && !removePassword && (
-                <button
-                  type="button"
-                  className={button("default", "md")}
-                  onClick={() => {
-                    setPassword("");
-                    setRemovePassword(true);
-                  }}
-                >
-                  Remove password
-                </button>
-              )}
+              {link.hasPassword &&
+                (removePassword ? (
+                  <button type="button" className={button("default", "md")} onClick={() => setRemovePassword(false)}>
+                    Keep password
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={button("default", "md")}
+                    onClick={() => {
+                      setPassword("");
+                      setRemovePassword(true);
+                    }}
+                  >
+                    Remove password
+                  </button>
+                ))}
             </div>
             {passwordError ? (
               <span id="edit-password-error" className={fieldError}>

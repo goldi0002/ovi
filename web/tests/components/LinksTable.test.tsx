@@ -328,6 +328,10 @@ describe("Editing a link", () => {
     dialog = screen.getByRole("dialog", { name: "Edit /docs" });
     await user.click(within(dialog).getByRole("button", { name: "Remove password" }));
     expect(within(dialog).getByLabelText("New password")).toHaveAccessibleDescription(/will be removed/);
+    // It can be undone before saving.
+    await user.click(within(dialog).getByRole("button", { name: "Keep password" }));
+    expect(within(dialog).getByLabelText("New password")).toHaveAccessibleDescription(/This link has a password/);
+    await user.click(within(dialog).getByRole("button", { name: "Remove password" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     patches = fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");

@@ -126,6 +126,23 @@ describe("App", () => {
     expect(await within(table).findByText("(needs a password)")).toBeInTheDocument();
   });
 
+  it("still sends a typed password after the options are folded away", async () => {
+    const { fetchMock } = fakeApi({ user: ada });
+    const user = await renderApp();
+
+    await user.type(screen.getByLabelText("Long URL"), "https://example.com/private");
+    const toggle = screen.getByRole("button", { name: "Code, expiry and password" });
+    await user.click(toggle);
+    await user.type(screen.getByLabelText(/^Password/), "open sesame");
+    await user.click(toggle);
+    expect(screen.queryByLabelText(/^Password/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Shorten URL" }));
+
+    await screen.findByRole("region", { name: "New short link" });
+    const post = fetchMock.mock.calls.find(([u, init]) => init?.method === "POST" && String(u) === "/api/links")!;
+    expect(JSON.parse(String(post[1]!.body))).toMatchObject({ password: "open sesame" });
+  });
+
   it("doesn't let visitors set a password", async () => {
     const { fetchMock } = fakeApi();
     const user = await renderApp();

@@ -19,13 +19,19 @@
 - A password is 6 to 128 characters, used exactly as typed (no trimming; case matters), without control characters.
 - Only a hash is stored: PBKDF2 with HMAC-SHA512, a random salt per password and 100,000 iterations (ASP.NET Core's `PasswordHasher`). No API returns the password or its hash; links carry only `hasPassword`. The data export does the same, and deleting the account erases the hash.
 - Opening the short link shows a small password form instead of redirecting (401, not indexed, not cached, no script). The right password redirects (303); every visit asks again, since nothing is remembered in a cookie.
-- **Wrong passwords are limited** per client and per link: after 10 wrong passwords in a minute from one client (`RateLimits:LinkPasswordFailuresPerMinute`), or 30 on one link from anyone (`RateLimits:LinkPasswordFailuresPerLinkPerMinute`), every try is refused with 429 until the minute is over, a right password included. The per-link limit stops a guesser spread over many addresses; the cost is that such an attack can keep real visitors of that one link out for the rest of the minute. The counters are in memory, per server.
+- **Tries are limited**, counted before the password is checked so parallel requests can't slip past:
+  - per client, every try, right or wrong: 10 a minute (`RateLimits:LinkPasswordTriesPerMinute`), on all protected links together. Checking a password is slow on purpose, so this also bounds the work one client can cause;
+  - per link, wrong passwords only: 30 a minute from anyone (`RateLimits:LinkPasswordFailuresPerLinkPerMinute`). This stops a guesser spread over many addresses. While a link is over it, a client that hasn't guessed wrong on that link this minute still gets one try a minute, so real visitors aren't shut out for as long as an attacker keeps going (which they otherwise could);
+  - over a limit, every try gets 429 with `Retry-After` until the minute is over, a right password included;
+  - at most `RateLimits:LinkPasswordConcurrentChecks` passwords (the number of CPUs by default) are checked at once on the server; past that a try gets 503 and costs nothing.
+  The counters are in memory, per server. If a counter table fills up within one minute, new clients are refused for the rest of that minute rather than anyone's count being reset.
+- **Only from Ovi's own page.** A browser post from another site (`Sec-Fetch-Site` other than `same-origin`, or an `Origin` that isn't this server's address or `App:PublicBaseUrl`) gets 403, so another site can't spend its visitors' tries or count clicks with a made-up referrer. Clients that send neither header, such as curl, are allowed.
 - **Stats** count only visitors who got through: showing the form, and wrong passwords, count nothing. The referring site is carried through the form, so it is the site the visitor came from, not Ovi.
 - **The QR code** points at the short link as usual, so scanning it shows the form.
 - **Bulk create** can't set passwords: a request with `password` gets 400 rather than making unprotected links.
 - **Link in bio** can't list a short link at all (entries can't point back at Ovi), so a protected link can't be put on a bio page and the password can't be skipped that way.
 - **The command-line tool** doesn't set passwords, since a password typed on a command line ends up in shell history and the process list. Use the web app or `PATCH /api/links/{code}` with a personal API key. `ovi list` and `ovi shorten` are unchanged.
-- **The redirect cache** keeps the hash with the link, so a cached protected link still asks for the password, and setting a password clears the cache at once on that server. With several servers, another server may keep redirecting a link that just got a password for up to `Links:RedirectCacheSeconds` (15 seconds by default), as for any edit.
+- **The redirect cache** keeps the hash with the link, so a cached protected link still asks for the password, and setting a password clears the cache at once on that server. With several servers, another server may keep redirecting a link that just got a password for up to `Links:RedirectCacheSeconds` (15 seconds by default), as for any edit, and while the database is unreachable a stale cached entry from before the password was set can be served for up to an hour.
 
 ## Click counting
 

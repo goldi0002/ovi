@@ -220,6 +220,31 @@ public sealed class PasswordLinkTests
         Assert.IsTrue((await res.Content.ReadFromJsonAsync<LinkResponse>())!.HasPassword);
     }
 
+    [TestMethod]
+    public async Task The_admin_cant_protect_an_anonymous_link_either()
+    {
+        using var factory = new OviApiFactory();
+        var made = await factory.CreateUnauthedClient().PostAsJsonAsync("/api/links", new CreateLinkRequest("https://example.com", null));
+        var code = (await made.Content.ReadFromJsonAsync<LinkResponse>())!.Code;
+        var res = await factory.CreateAuthedClient().PatchAsJsonAsync($"/api/links/{code}", new UpdateLinkRequest(Password: Secret));
+        Assert.AreEqual(HttpStatusCode.BadRequest, res.StatusCode);
+        var errors = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors");
+        Assert.AreEqual("Sign in to protect a link with a password.", errors.GetProperty("password")[0].GetString());
+        Assert.IsNull((await LinkAsync(factory, code)).PasswordHash);
+    }
+
+    [TestMethod]
+    public async Task Deleting_the_account_erases_the_password_hash()
+    {
+        using var factory = new OviApiFactory();
+        await CreateProtectedAsync(factory, "gone2");
+        var user = await factory.CreateUserClientAsync();
+        var res = await user.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/profile") { Content = JsonContent.Create(new { confirm = "delete" }) });
+        Assert.AreEqual(HttpStatusCode.NoContent, res.StatusCode, await res.Content.ReadAsStringAsync());
+        var link = await InDb(factory, db => db.Links.IgnoreQueryFilters().AsNoTracking().SingleAsync(l => l.Code == "gone2"));
+        Assert.IsNull(link.PasswordHash);
+    }
+
     // ---- Visiting ----
 
     [TestMethod]
@@ -329,6 +354,57 @@ public sealed class PasswordLinkTests
     }
 
     [TestMethod]
+    [DataRow("multipart/form-data", "password=x")]
+    [DataRow("multipart/form-data; boundary=abc", "--abc\r\nContent-Disposition: form-data; name=\"password\"\r\n\r\nx")]
+    public async Task A_broken_form_body_is_a_400_not_a_500(string contentType, string body)
+    {
+        using var factory = new OviApiFactory();
+        await CreateProtectedAsync(factory, "broken1");
+        var req = new HttpRequestMessage(HttpMethod.Post, "/broken1") { Content = new StringContent(body) };
+        req.Content.Headers.Remove("Content-Type");
+        req.Content.Headers.TryAddWithoutValidation("Content-Type", contentType);
+        var res = await factory.CreateUnauthedClient().SendAsync(req);
+        Assert.AreEqual(HttpStatusCode.BadRequest, res.StatusCode, await res.Content.ReadAsStringAsync());
+    }
+
+    [TestMethod]
+    public async Task A_form_with_too_many_fields_is_a_400_not_a_500()
+    {
+        using var factory = new OviApiFactory();
+        await CreateProtectedAsync(factory, "broken2");
+        var body = string.Join("&", Enumerable.Range(0, 2000).Select(i => $"a{i}=1"));
+        var req = new HttpRequestMessage(HttpMethod.Post, "/broken2")
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/x-www-form-urlencoded"),
+        };
+        var res = await factory.CreateUnauthedClient().SendAsync(req);
+        Assert.AreEqual(HttpStatusCode.BadRequest, res.StatusCode, await res.Content.ReadAsStringAsync());
+    }
+
+    [TestMethod]
+    public async Task Posting_to_a_link_without_a_password_simply_redirects()
+    {
+        using var factory = new OviApiFactory();
+        Assert.AreEqual(HttpStatusCode.Created, (await CreateAsync(await factory.CreateUserClientAsync(), "plain1", password: null)).StatusCode);
+        var res = await factory.CreateUnauthedClient().SendAsync(Unlock("plain1", "anything"));
+        Assert.AreEqual(HttpStatusCode.SeeOther, res.StatusCode);
+        Assert.AreEqual("https://example.com/secret-page", res.Headers.Location!.ToString());
+        Assert.AreEqual(1, (await LinkAsync(factory, "plain1")).Clicks);
+    }
+
+    [TestMethod]
+    public async Task Unlocking_a_suspended_owners_link_is_refused()
+    {
+        using var factory = new OviApiFactory();
+        await CreateProtectedAsync(factory, "susp1");
+        await InDb(factory, db => db.Users.ExecuteUpdateAsync(s => s.SetProperty(u => u.BlockedAt, DateTime.UtcNow)));
+        var visitor = factory.CreateUnauthedClient();
+        Assert.AreEqual(HttpStatusCode.Gone, (await visitor.SendAsync(Unlock("susp1", Secret, accept: null))).StatusCode);
+        Assert.AreEqual(HttpStatusCode.Gone, (await visitor.SendAsync(Get("/susp1", accept: null))).StatusCode);
+        Assert.AreEqual(0, (await LinkAsync(factory, "susp1")).Clicks);
+    }
+
+    [TestMethod]
     public async Task Unlocking_follows_the_same_dead_link_rules()
     {
         using var factory = new OviApiFactory(new() { ["Links:BlockedHosts"] = "banned.example" });
@@ -426,7 +502,7 @@ public sealed class PasswordLinkTests
         Assert.IsNotNull(factory.Services.GetRequiredService<RedirectCache>().Get("cache2"), "now cached");
 
         // Even with the password gone from the database (outside the API, so the cache isn't told), the cached copy
-        // still asks for it; and with the database unreachable the stale copy can't be used to skip it either.
+        // still asks for it: the cached entry carries the hash.
         await InDb(factory, db => db.Links.Where(l => l.Code == "cache2").ExecuteUpdateAsync(s => s.SetProperty(l => l.PasswordHash, (string?)null)));
         Assert.AreEqual(HttpStatusCode.Unauthorized, (await visitor.SendAsync(Get("/cache2"))).StatusCode);
         Assert.AreEqual(HttpStatusCode.Unauthorized, (await visitor.SendAsync(Get("/cache2", accept: null))).StatusCode);
@@ -434,14 +510,17 @@ public sealed class PasswordLinkTests
 
     // ---- Guessing ----
 
+    private static OviApiFactory Limited(int perClient, int perLink, int concurrent = 64) => new(new()
+    {
+        ["RateLimits:LinkPasswordTriesPerMinute"] = perClient.ToString(),
+        ["RateLimits:LinkPasswordFailuresPerLinkPerMinute"] = perLink.ToString(),
+        ["RateLimits:LinkPasswordConcurrentChecks"] = concurrent.ToString(),
+    });
+
     [TestMethod]
     public async Task Wrong_guesses_are_limited_per_client()
     {
-        using var factory = new OviApiFactory(new()
-        {
-            ["RateLimits:LinkPasswordFailuresPerMinute"] = "3",
-            ["RateLimits:LinkPasswordFailuresPerLinkPerMinute"] = "100",
-        });
+        using var factory = Limited(perClient: 3, perLink: 100);
         await CreateProtectedAsync(factory, "guess1");
         await CreateProtectedAsync(factory, "guess2");
         var visitor = factory.CreateUnauthedClient();
@@ -452,7 +531,7 @@ public sealed class PasswordLinkTests
         var locked = await visitor.SendAsync(Unlock("guess1", Secret));
         Assert.AreEqual(HttpStatusCode.TooManyRequests, locked.StatusCode);
         Assert.IsNotNull(locked.Headers.RetryAfter);
-        StringAssert.Contains(await locked.Content.ReadAsStringAsync(), "Too many wrong passwords");
+        StringAssert.Contains(await locked.Content.ReadAsStringAsync(), "Too many tries");
         Assert.AreEqual(HttpStatusCode.TooManyRequests, (await visitor.SendAsync(Unlock("guess2", Secret, accept: null))).StatusCode);
         Assert.AreEqual(0, (await LinkAsync(factory, "guess1")).Clicks);
 
@@ -461,56 +540,159 @@ public sealed class PasswordLinkTests
     }
 
     [TestMethod]
+    public async Task Parallel_guesses_cant_slip_past_the_limit()
+    {
+        using var factory = Limited(perClient: 10, perLink: 100);
+        await CreateProtectedAsync(factory, "race1");
+        var visitor = factory.CreateUnauthedClient();
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 50).Select(i => visitor.SendAsync(Unlock("race1", "wrong-" + i, accept: null))));
+        var codes = answers.Select(a => a.StatusCode).ToList();
+        Assert.AreEqual(10, codes.Count(c => c == HttpStatusCode.Unauthorized), string.Join(",", codes));
+        Assert.AreEqual(40, codes.Count(c => c == HttpStatusCode.TooManyRequests), string.Join(",", codes));
+    }
+
+    [TestMethod]
+    public async Task Right_passwords_use_the_client_budget_but_not_the_links()
+    {
+        using var factory = Limited(perClient: 2, perLink: 2);
+        await CreateProtectedAsync(factory, "busy1");
+        var visitor = factory.CreateUnauthedClient();
+        // Each check costs CPU, so even right passwords count against the client...
+        Assert.AreEqual(HttpStatusCode.SeeOther, (await visitor.SendAsync(Unlock("busy1", Secret))).StatusCode);
+        Assert.AreEqual(HttpStatusCode.SeeOther, (await visitor.SendAsync(Unlock("busy1", Secret))).StatusCode);
+        Assert.AreEqual(HttpStatusCode.TooManyRequests, (await visitor.SendAsync(Unlock("busy1", Secret))).StatusCode);
+
+        // ...but they gave the link's slots back, so the link's budget is untouched for its other visitors.
+        var throttle = factory.Services.GetRequiredService<LinkPasswordThrottle>();
+        var id = (await LinkAsync(factory, "busy1")).Id;
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Allowed, throttle.TryBeginAttempt("10.0.0.1", id));
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Allowed, throttle.TryBeginAttempt("10.0.0.2", id));
+    }
+
+    [TestMethod]
     public async Task Wrong_guesses_are_limited_per_link()
     {
-        using var factory = new OviApiFactory(new()
-        {
-            ["RateLimits:LinkPasswordFailuresPerMinute"] = "100",
-            ["RateLimits:LinkPasswordFailuresPerLinkPerMinute"] = "3",
-        });
+        using var factory = Limited(perClient: 100, perLink: 3);
         await CreateProtectedAsync(factory, "guess3");
         await CreateProtectedAsync(factory, "guess4");
         var visitor = factory.CreateUnauthedClient();
         for (var i = 0; i < 3; i++)
             Assert.AreEqual(HttpStatusCode.Unauthorized, (await visitor.SendAsync(Unlock("guess3", "wrong-" + i))).StatusCode);
 
+        // This client has guessed wrong on guess3, so it gets no grace try there.
         Assert.AreEqual(HttpStatusCode.TooManyRequests, (await visitor.SendAsync(Unlock("guess3", Secret))).StatusCode);
         Assert.AreEqual(HttpStatusCode.SeeOther, (await visitor.SendAsync(Unlock("guess4", Secret))).StatusCode, "other links are unaffected");
     }
 
     [TestMethod]
-    public async Task The_right_password_is_never_counted_as_a_failure()
+    public async Task Checks_beyond_the_concurrency_cap_get_503_and_cost_nothing()
     {
-        using var factory = new OviApiFactory(new() { ["RateLimits:LinkPasswordFailuresPerMinute"] = "2" });
-        await CreateProtectedAsync(factory, "guess5");
+        using var factory = Limited(perClient: 1, perLink: 1, concurrent: 1);
+        await CreateProtectedAsync(factory, "cpu1");
+        var throttle = factory.Services.GetRequiredService<LinkPasswordThrottle>();
         var visitor = factory.CreateUnauthedClient();
-        for (var i = 0; i < 5; i++)
-            Assert.AreEqual(HttpStatusCode.SeeOther, (await visitor.SendAsync(Unlock("guess5", Secret))).StatusCode);
+
+        Assert.IsTrue(throttle.TryEnterCheck(), "take the only slot, as a check in progress would");
+        try
+        {
+            var busy = await visitor.SendAsync(Unlock("cpu1", Secret));
+            Assert.AreEqual(HttpStatusCode.ServiceUnavailable, busy.StatusCode);
+            Assert.AreEqual(TimeSpan.FromSeconds(1), busy.Headers.RetryAfter!.Delta);
+            Assert.AreEqual(HttpStatusCode.ServiceUnavailable, (await visitor.SendAsync(Unlock("cpu1", Secret))).StatusCode, "the budget was given back");
+        }
+        finally { throttle.ExitCheck(); }
+
+        Assert.AreEqual(HttpStatusCode.SeeOther, (await visitor.SendAsync(Unlock("cpu1", Secret))).StatusCode);
     }
 
-    private static LinkPasswordThrottle Throttle(FakeTimeProvider time, int perClient, int perLink) =>
-        new(time, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["RateLimits:LinkPasswordFailuresPerMinute"] = perClient.ToString(),
-            ["RateLimits:LinkPasswordFailuresPerLinkPerMinute"] = perLink.ToString(),
-        }).Build());
+    // ---- Cross-site posts ----
 
     [TestMethod]
-    public void Many_clients_guessing_one_link_share_its_budget()
+    [DataRow("Sec-Fetch-Site", "cross-site")]
+    [DataRow("Sec-Fetch-Site", "same-site")]
+    [DataRow("Origin", "https://evil.example")]
+    [DataRow("Origin", "null")]
+    public async Task A_post_from_another_site_is_refused(string header, string value)
+    {
+        using var factory = Limited(perClient: 1, perLink: 100);
+        await CreateProtectedAsync(factory, "xs1");
+        var visitor = factory.CreateUnauthedClient();
+        var req = Unlock("xs1", "a wrong one", from: "made-up.example");
+        req.Headers.Add(header, value);
+        Assert.AreEqual(HttpStatusCode.Forbidden, (await visitor.SendAsync(req)).StatusCode);
+
+        // Nothing was spent: the visitor's own single try still works.
+        Assert.AreEqual(HttpStatusCode.SeeOther, (await visitor.SendAsync(Unlock("xs1", Secret))).StatusCode);
+        Assert.AreEqual(null, await InDb(factory, db => db.Clicks.Select(c => c.Referrer).SingleAsync()));
+    }
+
+    [TestMethod]
+    public async Task A_cross_site_post_cant_count_a_click_on_an_open_link()
+    {
+        using var factory = new OviApiFactory();
+        Assert.AreEqual(HttpStatusCode.Created, (await CreateAsync(await factory.CreateUserClientAsync(), "open2", password: null)).StatusCode);
+        var req = Unlock("open2", password: null, from: "made-up.example");
+        req.Headers.Add("Sec-Fetch-Site", "cross-site");
+        Assert.AreEqual(HttpStatusCode.Forbidden, (await factory.CreateUnauthedClient().SendAsync(req)).StatusCode);
+        Assert.AreEqual(0, (await LinkAsync(factory, "open2")).Clicks);
+    }
+
+    [TestMethod]
+    public async Task A_post_from_ovis_own_page_is_accepted()
+    {
+        using var factory = new OviApiFactory(new() { ["App:PublicBaseUrl"] = "https://go.example" });
+        await CreateProtectedAsync(factory, "same1");
+        var visitor = factory.CreateUnauthedClient();
+        foreach (var origin in new[] { "http://localhost", "https://go.example" })
+        {
+            var req = Unlock("same1", Secret);
+            req.Headers.Add("Sec-Fetch-Site", "same-origin");
+            req.Headers.Add("Origin", origin);
+            Assert.AreEqual(HttpStatusCode.SeeOther, (await visitor.SendAsync(req)).StatusCode, origin);
+        }
+    }
+
+    // ---- The throttle on its own ----
+
+    private static LinkPasswordThrottle Throttle(FakeTimeProvider time, int perClient, int perLink, int maxTracked = LinkPasswordThrottle.DefaultMaxTracked) =>
+        new(time, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["RateLimits:LinkPasswordTriesPerMinute"] = perClient.ToString(),
+            ["RateLimits:LinkPasswordFailuresPerLinkPerMinute"] = perLink.ToString(),
+        }).Build()) { MaxTracked = maxTracked };
+
+    private static void Fail(LinkPasswordThrottle throttle, string client, int link)
+    {
+        Assert.AreNotEqual(LinkPasswordThrottle.Attempt.Refused, throttle.TryBeginAttempt(client, link));
+        throttle.Failed(client, link);
+    }
+
+    [TestMethod]
+    public void Many_clients_guessing_one_link_share_its_budget_and_newcomers_get_one_try_a_minute()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 10, TimeSpan.Zero));
         var throttle = Throttle(time, perClient: 10, perLink: 5);
-        for (var i = 0; i < 5; i++)
-        {
-            Assert.IsFalse(throttle.TooManyFailures($"10.0.0.{i}", 7));
-            throttle.RecordFailure($"10.0.0.{i}", 7);
-        }
-        Assert.IsTrue(throttle.TooManyFailures("10.0.0.99", 7), "a new address can't continue the attack");
-        Assert.IsFalse(throttle.TooManyFailures("10.0.0.99", 8), "another link is fine");
+        for (var i = 0; i < 5; i++) Fail(throttle, $"10.0.0.{i}", 7);
+
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Refused, throttle.TryBeginAttempt("10.0.0.0", 7), "a client that guessed wrong here gets no grace");
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Grace, throttle.TryBeginAttempt("10.0.0.99", 7), "a newcomer gets one try");
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Refused, throttle.TryBeginAttempt("10.0.0.99", 7), "only one a minute");
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Allowed, throttle.TryBeginAttempt("10.0.0.99", 8), "another link is fine");
         Assert.AreEqual(50, throttle.SecondsUntilReset());
 
         time.Advance(TimeSpan.FromSeconds(50));
-        Assert.IsFalse(throttle.TooManyFailures("10.0.0.99", 7), "a new minute");
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Allowed, throttle.TryBeginAttempt("10.0.0.0", 7), "a new minute");
+    }
+
+    [TestMethod]
+    public void A_grace_try_still_uses_the_clients_own_budget()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var throttle = Throttle(time, perClient: 1, perLink: 1);
+        Fail(throttle, "10.0.0.1", 7);
+        Assert.IsTrue(throttle.TryBeginAttempt("10.0.0.2", 8) == LinkPasswordThrottle.Attempt.Allowed);
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Refused, throttle.TryBeginAttempt("10.0.0.2", 7), "its one try a minute is spent");
     }
 
     [TestMethod]
@@ -518,8 +700,37 @@ public sealed class PasswordLinkTests
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var throttle = Throttle(time, perClient: 3, perLink: 100);
-        for (var link = 1; link <= 3; link++) throttle.RecordFailure("10.0.0.1", link);
-        Assert.IsTrue(throttle.TooManyFailures("10.0.0.1", 4));
-        Assert.IsFalse(throttle.TooManyFailures("10.0.0.2", 4));
+        for (var link = 1; link <= 3; link++) Fail(throttle, "10.0.0.1", link);
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Refused, throttle.TryBeginAttempt("10.0.0.1", 4));
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Allowed, throttle.TryBeginAttempt("10.0.0.2", 4));
+    }
+
+    [TestMethod]
+    public void A_full_table_never_resets_the_current_minute()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var throttle = Throttle(time, perClient: 2, perLink: 100, maxTracked: 3);
+        Fail(throttle, "victim-target", 1);
+        Fail(throttle, "victim-target", 1);
+        Fail(throttle, "flood-a", 2);
+        Fail(throttle, "flood-b", 3);
+
+        // Full of this minute's clients: an unknown one counts as over the limit, and the existing counts stand.
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Refused, throttle.TryBeginAttempt("flood-c", 4));
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Refused, throttle.TryBeginAttempt("victim-target", 1));
+
+        // Next minute the stale entries are dropped to make room.
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Allowed, throttle.TryBeginAttempt("flood-c", 4));
+    }
+
+    [TestMethod]
+    public void A_check_that_never_ran_gives_its_slots_back()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var throttle = Throttle(time, perClient: 1, perLink: 1);
+        var attempt = throttle.TryBeginAttempt("10.0.0.1", 7);
+        throttle.NotChecked("10.0.0.1", 7, attempt);
+        Assert.AreEqual(LinkPasswordThrottle.Attempt.Allowed, throttle.TryBeginAttempt("10.0.0.1", 7));
     }
 }

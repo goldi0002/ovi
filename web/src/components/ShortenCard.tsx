@@ -89,7 +89,9 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
         url: destination,
         customCode: (showOptions && signedIn && customCode.trim()) || undefined,
         expiresAt: showOptions ? localInputToIso(expiresAt) : undefined,
-        password: (showOptions && signedIn && password) || undefined,
+        // Sent even when the options are folded away: a typed password must never be dropped silently, or the
+        // link would be open while its maker believes it is protected.
+        password: (signedIn && password) || undefined,
       });
       setUrl("");
       setCustomCode("");
