@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { ApiError, type Link, type OviApi, type UpdateLinkInput } from "../api";
-import { isoToLocalInput, localInputToIso } from "../format";
+import { ApiError, MAX_CLICK_LIMIT, type Link, type OviApi, type UpdateLinkInput } from "../api";
+import { isoToLocalInput, localInputToIso, parseClickLimit, usesLeftText } from "../format";
 import { button, errorBox, field, fieldError, hint, input } from "../ui";
 import { useToast } from "./ui/Toast";
 import { Dialog } from "./ui/Dialog";
@@ -14,11 +14,13 @@ interface Props {
   onUnauthorized: () => void;
 }
 
-/** Changes where a link goes and when it expires. The short code, clicks and stats stay the same. */
+/** Changes where a link goes, when it expires and how many times it can be used. The short code, clicks and stats stay the same. */
 export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: Props) {
   const originalExpiry = isoToLocalInput(link.expiresAt);
   const [url, setUrl] = useState(link.url);
   const [expiresAt, setExpiresAt] = useState(originalExpiry);
+  const originalLimit = link.maxClicks === null ? "" : String(link.maxClicks);
+  const [maxClicks, setMaxClicks] = useState(originalLimit);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -31,6 +33,11 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
     if (expiresAt !== originalExpiry) {
       if (expiresAt) input.expiresAt = localInputToIso(expiresAt);
       else input.clearExpiry = true;
+    }
+    if (maxClicks.trim() !== originalLimit) {
+      const limit = parseClickLimit(maxClicks);
+      if (limit === undefined) input.clearMaxClicks = true;
+      else input.maxClicks = limit;
     }
     return input;
   }
@@ -47,7 +54,7 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
       notify(`Saved /${link.code}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return onUnauthorized();
-      if (err instanceof ApiError && (err.fieldErrors.url || err.fieldErrors.expiresAt)) setFieldErrors(err.fieldErrors);
+      if (err instanceof ApiError && (err.fieldErrors.url || err.fieldErrors.expiresAt || err.fieldErrors.maxClicks)) setFieldErrors(err.fieldErrors);
       else setError(err instanceof ApiError ? err.message : "Couldn't save the link. Try again.");
       setSaving(false);
     }
@@ -55,6 +62,8 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
 
   const urlError = fieldErrors.url?.[0];
   const expiryError = fieldErrors.expiresAt?.[0];
+  const limitError = fieldErrors.maxClicks?.[0];
+  const usage = usesLeftText(link);
 
   return (
     <Dialog title={`Edit /${link.code}`} description="The short link and its clicks stay the same." onClose={onClose}>
@@ -108,6 +117,35 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
             ) : (
               <span id="edit-expires-note" className={hint}>
                 Leave empty for a link that never expires.
+              </span>
+            )}
+          </div>
+
+          <div className={field}>
+            <label htmlFor="edit-max-clicks">
+              Click limit <span className="font-normal text-muted">(optional)</span>
+            </label>
+            <input
+              id="edit-max-clicks"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_CLICK_LIMIT}
+              step={1}
+              placeholder="No limit"
+              value={maxClicks}
+              onChange={(e) => setMaxClicks(e.target.value)}
+              aria-invalid={limitError ? true : undefined}
+              aria-describedby={limitError ? "edit-max-clicks-error" : "edit-max-clicks-note"}
+              className={`${input} font-normal`}
+            />
+            {limitError ? (
+              <span id="edit-max-clicks-error" className={fieldError}>
+                {limitError}
+              </span>
+            ) : (
+              <span id="edit-max-clicks-note" className={hint}>
+                {usage ? `${usage}. Uses already made count toward a new limit; leave empty to remove it.` : "Leave empty for no limit. 1 makes a one-time link."}
               </span>
             )}
           </div>

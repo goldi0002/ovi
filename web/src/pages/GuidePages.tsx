@@ -373,8 +373,8 @@ export function ApiDocsPage({ signedIn, onLogIn }: { signedIn: boolean; onLogIn:
 
       <Section title="Shorten a link">
         <p>
-          Only <code>url</code> is needed. You can also send <code>customCode</code> (3 to 32 letters, digits, <code>-</code> or <code>_</code>) and <code>expiresAt</code> (a time
-          with an offset). Without an expiry, a link made with a key never expires.
+          Only <code>url</code> is needed. You can also send <code>customCode</code> (3 to 32 letters, digits, <code>-</code> or <code>_</code>), <code>expiresAt</code> (a time
+          with an offset) and <code>maxClicks</code> (1 to 1,000,000; 1 makes a one-time link). Without an expiry, a link made with a key never expires.
         </p>
         <Code>{`curl -X POST ${base}/api/links \
   -H "X-Api-Key: $OVI_KEY" -H "Content-Type: application/json" \
@@ -388,7 +388,9 @@ export function ApiDocsPage({ signedIn, onLogIn }: { signedIn: boolean; onLogIn:
   "clicks": 0,
   "createdAt": "2026-11-30T12:00:00Z",
   "lastClickedAt": null,
-  "expiresAt": null
+  "expiresAt": null,
+  "maxClicks": null,
+  "usesLeft": null
 }`}</Code>
         <p>
           To shorten up to 25 URLs in one request, <code>POST /api/links/bulk</code> with <code>{`{"urls": ["https://…", "https://…"]}`}</code>.
@@ -412,7 +414,7 @@ curl -o docs.png ${base}/docs/qr`}</Code>
 
       <Section title="Change or delete a link">
         <p>
-          The code never changes. You can change where it goes or when it expires; leave a field out to keep it, or send <code>{`"clearExpiry": true`}</code> to remove the expiry.
+          The code never changes. You can change where it goes or when it expires; leave a field out to keep it, or send <code>{`"clearExpiry": true`}</code> to remove the expiry and <code>{`"clearMaxClicks": true`}</code> to remove a click limit.
         </p>
         <Code>{`curl -X PATCH ${base}/api/links/docs \
   -H "X-Api-Key: $OVI_KEY" -H "Content-Type: application/json" \

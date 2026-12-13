@@ -8,7 +8,8 @@ namespace Ovi.Api.Links;
 /// every redirect, and so links keep working for a while if the database is briefly unreachable.
 /// </summary>
 /// <remarks>
-/// An entry is fresh for <c>Links:RedirectCacheSeconds</c> (default 15; 0 turns the cache off). Changing, deleting or
+/// An entry is fresh for <c>Links:RedirectCacheSeconds</c> (default 15; 0 turns the cache off). A click-limited link
+/// still takes each use from the database (<see cref="ClickLimit"/>), so the cache never serves it past its limit. Changing, deleting or
 /// blocking a link, or suspending an account, clears it at once on this server. After the fresh period the database is
 /// asked again; if that fails, the stale entry is served for up to <see cref="StaleFor"/>.
 /// </remarks>

@@ -120,7 +120,7 @@ public static class AdminEndpoints
             await db.Users.CountAsync(u => u.BlockedAt != null),
             await db.Links.CountAsync(),
             await db.Links.CountAsync(l => l.Anonymous),
-            await db.Links.CountAsync(l => l.ExpiresAt != null && l.ExpiresAt <= now),
+            await db.Links.CountAsync(l => (l.ExpiresAt != null && l.ExpiresAt <= now) || (l.MaxClicks != null && l.Uses >= l.MaxClicks)),
             await db.Links.IgnoreQueryFilters().CountAsync(l => l.DeletedAt != null),
             await db.Links.SumAsync(l => (long)l.Clicks),
             Days(clicksPerDay),

@@ -12,6 +12,8 @@ export function link(overrides: Partial<Link> = {}): Link {
     createdAt: new Date(Date.now() - 60_000).toISOString(),
     lastClickedAt: null,
     expiresAt: null,
+    maxClicks: null,
+    usesLeft: null,
     ...overrides,
   };
 }
@@ -345,13 +347,13 @@ export function fakeApi({
       const size = Number(url.searchParams.get("pageSize") ?? 50);
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
       const status = url.searchParams.get("status") ?? "all";
-      const expired = (l: Link) => l.expiresAt !== null && new Date(l.expiresAt) <= new Date();
+      const expired = (l: Link) => isExpired(l);
       const matches = store
         .filter((l) => !q || l.code.toLowerCase().includes(q) || l.url.toLowerCase().includes(q))
         .filter((l) => status === "all" || (status === "expired") === expired(l));
       // Same orders as the API: "expiring" is will-expire (soonest first), then never, then already expired.
       const sort = url.searchParams.get("sort") ?? "newest";
-      const expiryGroup = (l: Link) => (l.expiresAt === null ? 1 : expired(l) ? 2 : 0);
+      const expiryGroup = (l: Link) => (expired(l) ? 2 : l.expiresAt === null ? 1 : 0);
       if (sort === "clicks") matches.sort((a, b) => b.clicks - a.clicks);
       else if (sort === "expiring")
         matches.sort(
@@ -363,25 +365,44 @@ export function fakeApi({
     if (method === "PATCH" && patch) {
       const existing = store.find((l) => l.code === decodeURIComponent(patch[1]));
       if (!existing) return json(404, { title: "Not Found" });
-      const body = JSON.parse(String(init.body)) as { url?: string; expiresAt?: string; clearExpiry?: boolean };
+      const body = JSON.parse(String(init.body)) as {
+        url?: string;
+        expiresAt?: string;
+        clearExpiry?: boolean;
+        maxClicks?: number;
+        clearMaxClicks?: boolean;
+      };
       const errors: Record<string, string[]> = {};
       if (body.url !== undefined && !/^https?:\/\/\S+$/.test(body.url))
         errors.url = ["Enter a full web address starting with http:// or https://."];
       if (body.expiresAt !== undefined && new Date(body.expiresAt) <= new Date())
         errors.expiresAt = ["The expiry date must be in the future."];
+      if (body.maxClicks !== undefined && (body.maxClicks < 1 || body.maxClicks > 1_000_000))
+        errors.maxClicks = ["The click limit must be a whole number from 1 to 1,000,000."];
       if (Object.keys(errors).length > 0) return json(400, { title: "One or more validation errors occurred.", errors });
       if (body.url !== undefined) existing.url = body.url;
+      if (body.clearMaxClicks) Object.assign(existing, { maxClicks: null, usesLeft: null });
+      else if (body.maxClicks !== undefined) {
+        const used = existing.maxClicks === null ? 0 : existing.maxClicks - (existing.usesLeft ?? 0);
+        Object.assign(existing, { maxClicks: body.maxClicks, usesLeft: Math.max(0, body.maxClicks - used) });
+      }
       if (body.clearExpiry) existing.expiresAt = null;
       else if (body.expiresAt !== undefined) existing.expiresAt = body.expiresAt;
       return json(200, existing);
     }
     if (method === "POST" && url.pathname === "/api/links") {
-      const body = JSON.parse(String(init.body)) as { url: string; customCode?: string; expiresAt?: string };
+      const body = JSON.parse(String(init.body)) as { url: string; customCode?: string; expiresAt?: string; maxClicks?: number };
       if (!/^https?:\/\//.test(body.url))
         return json(400, { title: "Validation failed", errors: { url: ["Url must be an absolute http or https URL."] } });
       if (body.customCode && store.some((l) => l.code === body.customCode))
         return json(409, { title: `Code '${body.customCode}' is already taken.` });
-      const created = link({ code: body.customCode ?? "gen1234", url: body.url, expiresAt: body.expiresAt ?? null });
+      const created = link({
+        code: body.customCode ?? "gen1234",
+        url: body.url,
+        expiresAt: body.expiresAt ?? null,
+        maxClicks: body.maxClicks ?? null,
+        usesLeft: body.maxClicks ?? null,
+      });
       store.unshift(created);
       return json(201, created);
     }

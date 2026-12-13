@@ -126,6 +126,25 @@ public static class LinkRules
         return null;
     }
 
+    /// <summary>The highest click limit a link may have.</summary>
+    public const int MaxClickLimit = 1_000_000;
+
+    /// <summary>
+    /// Checks a requested click limit (null for none) for a link that is or will be <paramref name="anonymous"/>.
+    /// Returns why it can't be used, or null. Only signed-in users and the admin may set one, like a custom code: an
+    /// anonymous visitor can't see or edit their links, so they couldn't tell when a limited link had stopped working.
+    /// </summary>
+    public static string? MaxClicksProblem(int? maxClicks, bool anonymous)
+    {
+        if (maxClicks is not { } max)
+            return null;
+        if (anonymous)
+            return "Sign in to limit how many times a link can be used.";
+        if (max is < 1 or > MaxClickLimit)
+            return $"The click limit must be a whole number from 1 to {MaxClickLimit.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}.";
+        return null;
+    }
+
     /// <summary>
     /// True when a URL contains control characters or bidi overrides. Browsers strip the control characters (so a stored
     /// URL can point somewhere other than it looks) and Kestrel refuses to send a header containing them.
