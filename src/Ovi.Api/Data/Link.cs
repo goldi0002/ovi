@@ -19,5 +19,11 @@ public class Link
     /// <summary>Made without signing in. Such links always expire and only the admin can list them.</summary>
     public bool Anonymous { get; set; }
 
+    /// <summary>
+    /// The PBKDF2 hash of the password a visitor must enter before being redirected (see <c>LinkPasswords</c>), or null
+    /// for a link that opens straight away. Never returned by any API: responses only say whether there is one.
+    /// </summary>
+    public string? PasswordHash { get; set; }
+
     public bool IsExpired(DateTime utcNow) => ExpiresAt is { } e && e <= utcNow;
 }

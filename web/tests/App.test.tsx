@@ -79,7 +79,7 @@ describe("App", () => {
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com/new");
-    await user.click(screen.getByRole("button", { name: "Custom code and expiry" }));
+    await user.click(screen.getByRole("button", { name: "Code, expiry and password" }));
     await user.type(screen.getByLabelText(/Custom code/), "fresh");
     await user.click(screen.getByRole("button", { name: "Shorten URL" }));
 
@@ -97,11 +97,48 @@ describe("App", () => {
     const user = await renderApp();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com");
-    await user.click(screen.getByRole("button", { name: "Custom code and expiry" }));
+    await user.click(screen.getByRole("button", { name: "Code, expiry and password" }));
     await user.type(screen.getByLabelText(/Custom code/), "taken");
     await user.click(screen.getByRole("button", { name: "Shorten URL" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Code 'taken' is already taken.");
+  });
+
+  it("protects a new link with a password when signed in, and marks it in the list", async () => {
+    const { fetchMock, store } = fakeApi({ user: ada });
+    const user = await renderApp();
+
+    await user.type(screen.getByLabelText("Long URL"), "https://example.com/private");
+    await user.click(screen.getByRole("button", { name: "Code, expiry and password" }));
+    const password = screen.getByLabelText(/^Password/);
+    expect(password).toHaveAttribute("type", "password");
+    await user.type(password, "open sesame");
+    await user.click(screen.getByRole("button", { name: "Shorten URL" }));
+
+    await screen.findByRole("region", { name: "New short link" });
+    const post = fetchMock.mock.calls.find(([u, init]) => init?.method === "POST" && String(u) === "/api/links")!;
+    expect(JSON.parse(String(post[1]!.body))).toMatchObject({ url: "https://example.com/private", password: "open sesame" });
+    expect(store[0].hasPassword).toBe(true);
+    expect(screen.getByLabelText(/^Password/)).toHaveValue("");
+
+    await openLinks(user);
+    const table = await screen.findByRole("table");
+    expect(await within(table).findByText("(needs a password)")).toBeInTheDocument();
+  });
+
+  it("doesn't let visitors set a password", async () => {
+    const { fetchMock } = fakeApi();
+    const user = await renderApp();
+
+    await user.type(screen.getByLabelText("Long URL"), "https://example.com");
+    await user.click(screen.getByRole("button", { name: "Code, expiry and password" }));
+    expect(screen.getByLabelText(/^Password/)).toBeDisabled();
+    expect(screen.getByText("Sign in to protect a link with a password.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Shorten URL" }));
+
+    await screen.findByRole("region", { name: "New short link" });
+    const post = fetchMock.mock.calls.find(([u, init]) => init?.method === "POST" && String(u) === "/api/links")!;
+    expect(JSON.parse(String(post[1]!.body))).not.toHaveProperty("password");
   });
 
   it("deletes a link after confirming", async () => {
@@ -190,7 +227,7 @@ describe("App", () => {
     const { fetchMock } = fakeApi();
     const user = await renderApp();
 
-    await user.click(screen.getByRole("button", { name: "Custom code and expiry" }));
+    await user.click(screen.getByRole("button", { name: "Code, expiry and password" }));
     expect(screen.getByLabelText(/Custom code/)).toBeDisabled();
     expect(screen.getByText("Sign in to choose your own code.")).toBeInTheDocument();
     expect(screen.getByText(/Free, no account needed. Links last 30 days/)).toBeInTheDocument();

@@ -282,6 +282,74 @@ describe("Editing a link", () => {
     expect(JSON.parse(String(patch[1]!.body))).toEqual({ clearExpiry: true });
   });
 
+  it("marks protected links with a lock", async () => {
+    fakeApi({ links: [link({ code: "locked", hasPassword: true }), link({ code: "open" })] });
+    await renderTable();
+    const table = await screen.findByRole("table");
+    expect(within(table).getAllByText("(needs a password)")).toHaveLength(1);
+    const lockedRow = within(table).getByRole("link", { name: "/locked" }).closest("tr")!;
+    expect(within(lockedRow).getByText("(needs a password)")).toBeInTheDocument();
+    // The lock sits outside the link, so the link's name stays the short code.
+    expect(rowCodes()).toEqual(["/locked", "/open"]);
+  });
+
+  it("sets a password on a link", async () => {
+    const { fetchMock } = fakeApi({ links: [link({ code: "docs" })] });
+    const user = await renderTable();
+
+    await user.click(await screen.findByRole("button", { name: "Edit /docs" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit /docs" });
+    expect(within(dialog).queryByRole("button", { name: "Remove password" })).not.toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("Password"), "open sesame");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH")!;
+    expect(JSON.parse(String(patch[1]!.body))).toEqual({ password: "open sesame" });
+    expect(await within(screen.getByRole("table")).findByText("(needs a password)")).toBeInTheDocument();
+  });
+
+  it("changes or removes an existing password", async () => {
+    const { fetchMock } = fakeApi({ links: [link({ code: "docs", hasPassword: true })] });
+    const user = await renderTable();
+
+    await user.click(await screen.findByRole("button", { name: "Edit /docs" }));
+    let dialog = screen.getByRole("dialog", { name: "Edit /docs" });
+    const field = within(dialog).getByLabelText("New password");
+    expect(field).toHaveValue("");
+    expect(field).toHaveAccessibleDescription(/This link has a password/);
+    await user.type(field, "brand new pass");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    let patches = fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(String(patches[0][1]!.body))).toEqual({ password: "brand new pass" });
+
+    await user.click(screen.getByRole("button", { name: "Edit /docs" }));
+    dialog = screen.getByRole("dialog", { name: "Edit /docs" });
+    await user.click(within(dialog).getByRole("button", { name: "Remove password" }));
+    expect(within(dialog).getByLabelText("New password")).toHaveAccessibleDescription(/will be removed/);
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    patches = fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(String(patches[1][1]!.body))).toEqual({ clearPassword: true });
+    await waitFor(() => expect(within(screen.getByRole("table")).queryByText("(needs a password)")).not.toBeInTheDocument());
+  });
+
+  it("shows a password the API refuses next to the field", async () => {
+    fakeApi({ links: [link({ code: "docs" })] });
+    const user = await renderTable();
+
+    await user.click(await screen.findByRole("button", { name: "Edit /docs" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit /docs" });
+    const field = within(dialog).getByLabelText("Password");
+    await user.type(field, "abc");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(await within(dialog).findByText("The password must be 6 to 128 characters.")).toBeInTheDocument();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription("The password must be 6 to 128 characters.");
+  });
+
   it("closes without saving on Cancel or Escape, and when nothing changed", async () => {
     const { fetchMock } = fakeApi({ links: [link({ code: "docs" })] });
     const user = await renderTable();

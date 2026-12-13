@@ -258,6 +258,10 @@ namespace Ovi.Api.Data.Migrations
                     b.Property<int?>("OwnerId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PasswordHash")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
                     b.Property<string>("Url")
                         .IsRequired()
                         .HasMaxLength(2048)

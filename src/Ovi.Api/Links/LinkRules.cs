@@ -126,6 +126,28 @@ public static class LinkRules
         return null;
     }
 
+    /// <summary>The shortest password a link may have. Wrong guesses are rate limited per client and per link.</summary>
+    public const int MinPasswordLength = 6;
+
+    /// <summary>The longest password a link may have, so hashing one stays cheap.</summary>
+    public const int MaxPasswordLength = 128;
+
+    /// <summary>
+    /// Checks a password someone wants to put on a link (when it is made or changed). Returns why it can't be used, or
+    /// null. Only signed-in callers may protect a link, since an anonymous link has nobody to manage it. The password is
+    /// used exactly as typed: no trimming, so what the visitor types must match.
+    /// </summary>
+    public static string? PasswordProblem(string password, bool anonymous)
+    {
+        if (anonymous)
+            return "Sign in to protect a link with a password.";
+        if (password.Length < MinPasswordLength || password.Length > MaxPasswordLength)
+            return $"The password must be {MinPasswordLength} to {MaxPasswordLength} characters.";
+        if (password.Any(char.IsControl))
+            return "The password can't contain control characters.";
+        return null;
+    }
+
     /// <summary>
     /// True when a URL contains control characters or bidi overrides. Browsers strip the control characters (so a stored
     /// URL can point somewhere other than it looks) and Kestrel refuses to send a header containing them.

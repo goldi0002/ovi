@@ -12,6 +12,7 @@ export function link(overrides: Partial<Link> = {}): Link {
     createdAt: new Date(Date.now() - 60_000).toISOString(),
     lastClickedAt: null,
     expiresAt: null,
+    hasPassword: false,
     ...overrides,
   };
 }
@@ -363,25 +364,42 @@ export function fakeApi({
     if (method === "PATCH" && patch) {
       const existing = store.find((l) => l.code === decodeURIComponent(patch[1]));
       if (!existing) return json(404, { title: "Not Found" });
-      const body = JSON.parse(String(init.body)) as { url?: string; expiresAt?: string; clearExpiry?: boolean };
+      const body = JSON.parse(String(init.body)) as {
+        url?: string;
+        expiresAt?: string;
+        clearExpiry?: boolean;
+        password?: string;
+        clearPassword?: boolean;
+      };
       const errors: Record<string, string[]> = {};
       if (body.url !== undefined && !/^https?:\/\/\S+$/.test(body.url))
         errors.url = ["Enter a full web address starting with http:// or https://."];
       if (body.expiresAt !== undefined && new Date(body.expiresAt) <= new Date())
         errors.expiresAt = ["The expiry date must be in the future."];
+      if (body.password !== undefined && (body.password.length < 6 || body.password.length > 128))
+        errors.password = ["The password must be 6 to 128 characters."];
       if (Object.keys(errors).length > 0) return json(400, { title: "One or more validation errors occurred.", errors });
       if (body.url !== undefined) existing.url = body.url;
       if (body.clearExpiry) existing.expiresAt = null;
       else if (body.expiresAt !== undefined) existing.expiresAt = body.expiresAt;
+      if (body.clearPassword) existing.hasPassword = false;
+      else if (body.password !== undefined) existing.hasPassword = true;
       return json(200, existing);
     }
     if (method === "POST" && url.pathname === "/api/links") {
-      const body = JSON.parse(String(init.body)) as { url: string; customCode?: string; expiresAt?: string };
+      const body = JSON.parse(String(init.body)) as { url: string; customCode?: string; expiresAt?: string; password?: string };
       if (!/^https?:\/\//.test(body.url))
         return json(400, { title: "Validation failed", errors: { url: ["Url must be an absolute http or https URL."] } });
       if (body.customCode && store.some((l) => l.code === body.customCode))
         return json(409, { title: `Code '${body.customCode}' is already taken.` });
-      const created = link({ code: body.customCode ?? "gen1234", url: body.url, expiresAt: body.expiresAt ?? null });
+      if (body.password !== undefined && (body.password.length < 6 || body.password.length > 128))
+        return json(400, { title: "Validation failed", errors: { password: ["The password must be 6 to 128 characters."] } });
+      const created = link({
+        code: body.customCode ?? "gen1234",
+        url: body.url,
+        expiresAt: body.expiresAt ?? null,
+        hasPassword: body.password !== undefined,
+      });
       store.unshift(created);
       return json(201, created);
     }
