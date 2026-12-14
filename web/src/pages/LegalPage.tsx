@@ -67,6 +67,7 @@ const PRIVACY: Section[] = [
     body: [
       <>
         <strong>Links.</strong> The web address you shorten, its short code, when it was made, when it expires and, if you were signed in, which account made it.
+        If you protect a link with a password, we keep only a one-way hash of it, never the password itself.
       </>,
       <>
         <strong>Your account.</strong> When you sign in with Google or GitHub we receive your name and, if you allow it, your email address, and we keep them to

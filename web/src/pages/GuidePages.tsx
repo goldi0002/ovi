@@ -374,7 +374,7 @@ export function ApiDocsPage({ signedIn, onLogIn }: { signedIn: boolean; onLogIn:
       <Section title="Shorten a link">
         <p>
           Only <code>url</code> is needed. You can also send <code>customCode</code> (3 to 32 letters, digits, <code>-</code> or <code>_</code>), <code>expiresAt</code> (a time
-          with an offset) and <code>tags</code> (up to 10 labels such as <code>"work"</code>). Without an expiry, a link made with a key never expires.
+          with an offset), <code>maxClicks</code> (1 to 1,000,000; 1 makes a one-time link) and <code>tags</code> (up to 10 labels such as <code>"work"</code>). Without an expiry, a link made with a key never expires.
         </p>
         <Code>{`curl -X POST ${base}/api/links \
   -H "X-Api-Key: $OVI_KEY" -H "Content-Type: application/json" \
@@ -389,6 +389,9 @@ export function ApiDocsPage({ signedIn, onLogIn }: { signedIn: boolean; onLogIn:
   "createdAt": "2026-11-30T12:00:00Z",
   "lastClickedAt": null,
   "expiresAt": null,
+  "maxClicks": null,
+  "usesLeft": null,
+  "hasPassword": false,
   "tags": []
 }`}</Code>
         <p>
@@ -413,7 +416,7 @@ curl -o docs.png ${base}/docs/qr`}</Code>
 
       <Section title="Change or delete a link">
         <p>
-          The code never changes. You can change where it goes or when it expires; leave a field out to keep it, or send <code>{`"clearExpiry": true`}</code> to remove the expiry.
+          The code never changes. You can change where it goes or when it expires; leave a field out to keep it, or send <code>{`"clearExpiry": true`}</code> to remove the expiry and <code>{`"clearMaxClicks": true`}</code> to remove a click limit.
         </p>
         <Code>{`curl -X PATCH ${base}/api/links/docs \
   -H "X-Api-Key: $OVI_KEY" -H "Content-Type: application/json" \

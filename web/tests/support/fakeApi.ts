@@ -12,6 +12,9 @@ export function link(overrides: Partial<Link> = {}): Link {
     createdAt: new Date(Date.now() - 60_000).toISOString(),
     lastClickedAt: null,
     expiresAt: null,
+    maxClicks: null,
+    usesLeft: null,
+    hasPassword: false,
     tags: [],
     ...overrides,
   };
@@ -347,14 +350,14 @@ export function fakeApi({
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
       const status = url.searchParams.get("status") ?? "all";
       const tag = (url.searchParams.get("tag") ?? "").trim().toLowerCase();
-      const expired = (l: Link) => l.expiresAt !== null && new Date(l.expiresAt) <= new Date();
+      const expired = (l: Link) => isExpired(l);
       const matches = store
         .filter((l) => !q || l.code.toLowerCase().includes(q) || l.url.toLowerCase().includes(q))
         .filter((l) => !tag || l.tags.includes(tag))
         .filter((l) => status === "all" || (status === "expired") === expired(l));
       // Same orders as the API: "expiring" is will-expire (soonest first), then never, then already expired.
       const sort = url.searchParams.get("sort") ?? "newest";
-      const expiryGroup = (l: Link) => (l.expiresAt === null ? 1 : expired(l) ? 2 : 0);
+      const expiryGroup = (l: Link) => (expired(l) ? 2 : l.expiresAt === null ? 1 : 0);
       if (sort === "clicks") matches.sort((a, b) => b.clicks - a.clicks);
       else if (sort === "expiring")
         matches.sort(
@@ -371,27 +374,63 @@ export function fakeApi({
     if (method === "PATCH" && patch) {
       const existing = store.find((l) => l.code === decodeURIComponent(patch[1]));
       if (!existing) return json(404, { title: "Not Found" });
-      const body = JSON.parse(String(init.body)) as { url?: string; expiresAt?: string; clearExpiry?: boolean; tags?: string[] };
+      const body = JSON.parse(String(init.body)) as {
+        url?: string;
+        expiresAt?: string;
+        clearExpiry?: boolean;
+        maxClicks?: number;
+        clearMaxClicks?: boolean;
+        password?: string;
+        clearPassword?: boolean;
+        tags?: string[];
+      };
       const errors: Record<string, string[]> = {};
       if (body.url !== undefined && !/^https?:\/\/\S+$/.test(body.url))
         errors.url = ["Enter a full web address starting with http:// or https://."];
       if (body.expiresAt !== undefined && new Date(body.expiresAt) <= new Date())
         errors.expiresAt = ["The expiry date must be in the future."];
-      if (body.tags?.some((t) => t === "forbidden")) errors.tags = ["Only the link's owner can change its tags."];
+      if (body.maxClicks !== undefined && (body.maxClicks < 1 || body.maxClicks > 1_000_000))
+        errors.maxClicks = ["The click limit must be a whole number from 1 to 1,000,000."];
+      if (body.password !== undefined && (body.password.length < 6 || body.password.length > 128))
+        errors.password = ["The password must be 6 to 128 characters."];
       if (Object.keys(errors).length > 0) return json(400, { title: "One or more validation errors occurred.", errors });
       if (body.url !== undefined) existing.url = body.url;
+      if (body.clearMaxClicks) Object.assign(existing, { maxClicks: null, usesLeft: null });
+      else if (body.maxClicks !== undefined) {
+        const used = existing.maxClicks === null ? 0 : existing.maxClicks - (existing.usesLeft ?? 0);
+        Object.assign(existing, { maxClicks: body.maxClicks, usesLeft: Math.max(0, body.maxClicks - used) });
+      }
       if (body.clearExpiry) existing.expiresAt = null;
       else if (body.expiresAt !== undefined) existing.expiresAt = body.expiresAt;
       if (body.tags !== undefined) existing.tags = [...body.tags];
+      if (body.clearPassword) existing.hasPassword = false;
+      else if (body.password !== undefined) existing.hasPassword = true;
       return json(200, existing);
     }
     if (method === "POST" && url.pathname === "/api/links") {
-      const body = JSON.parse(String(init.body)) as { url: string; customCode?: string; expiresAt?: string; tags?: string[] };
+      const body = JSON.parse(String(init.body)) as {
+        url: string;
+        customCode?: string;
+        expiresAt?: string;
+        maxClicks?: number;
+        password?: string;
+        tags?: string[];
+      };
       if (!/^https?:\/\//.test(body.url))
         return json(400, { title: "Validation failed", errors: { url: ["Url must be an absolute http or https URL."] } });
       if (body.customCode && store.some((l) => l.code === body.customCode))
         return json(409, { title: `Code '${body.customCode}' is already taken.` });
-      const created = link({ code: body.customCode ?? "gen1234", url: body.url, expiresAt: body.expiresAt ?? null, tags: body.tags ?? [] });
+      if (body.password !== undefined && (body.password.length < 6 || body.password.length > 128))
+        return json(400, { title: "Validation failed", errors: { password: ["The password must be 6 to 128 characters."] } });
+      const created = link({
+        code: body.customCode ?? "gen1234",
+        url: body.url,
+        expiresAt: body.expiresAt ?? null,
+        maxClicks: body.maxClicks ?? null,
+        usesLeft: body.maxClicks ?? null,
+        hasPassword: body.password !== undefined,
+        tags: body.tags ?? [],
+      });
       store.unshift(created);
       return json(201, created);
     }

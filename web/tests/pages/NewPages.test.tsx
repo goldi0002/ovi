@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "@/App";
 import { fakeApi, link } from "../support/fakeApi";
@@ -92,12 +92,15 @@ describe("Dashboard", () => {
     print.mockRestore();
   });
 
+  // Each tick re-renders the page's 24 QR cards, so 49 ticks take 2-3 s on their own in jsdom
+  // and ran past the default 5 s when the whole suite loads the machine: hence the longer timeout.
   it("says when more than one sheet's worth is selected", async () => {
     fakeApi({ user: ada, links: Array.from({ length: 49 }, (_, i) => link({ code: `a${i}` })) });
     const user = await renderAt("/links/qr-codes");
     for (let p = 0; p < 3; p++) {
       const boxes = await screen.findAllByRole("checkbox");
-      for (const box of boxes) if (!(box as HTMLInputElement).checked) await user.click(box);
+      // fireEvent, not user.click: 49 full pointer sequences are slow, and the test only needs the boxes ticked.
+      for (const box of boxes) if (!(box as HTMLInputElement).checked) fireEvent.click(box);
       const next = screen.queryByRole("button", { name: "Next" });
       if (!next) break;
       await user.click(next);
@@ -105,7 +108,7 @@ describe("Dashboard", () => {
     }
     expect(await screen.findByText(/A sheet holds 48, so the first 48 will print/)).toBeInTheDocument();
     expect(screen.getByText("49 selected")).toBeInTheDocument();
-  });
+  }, 15_000);
 
   it("invites a first link when there are none", async () => {
     fakeApi({ user: ada });

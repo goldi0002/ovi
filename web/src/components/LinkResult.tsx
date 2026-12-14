@@ -39,6 +39,9 @@ export function LinkResult({ link, signedIn, onDismiss }: { link: Link; signedIn
             {link.url}
           </p>
           {link.expiresAt && <p className="text-xs text-muted">Expires {formatDateTime(link.expiresAt)}</p>}
+          {link.maxClicks !== null && (
+            <p className="text-xs text-muted">{link.maxClicks === 1 ? "One-time link: it opens once." : `Opens up to ${link.maxClicks.toLocaleString()} times.`}</p>
+          )}
         </div>
         <div className="mt-1 flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>:first-child]:col-span-2">
           <CopyButton text={link.shortUrl} primary size="md" />

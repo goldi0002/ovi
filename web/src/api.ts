@@ -7,6 +7,12 @@ export interface Link {
   createdAt: string;
   lastClickedAt: string | null;
   expiresAt: string | null;
+  /** How many times the link can be followed, or null for no limit (1 is a one-time link). */
+  maxClicks: number | null;
+  /** Uses left before the link stops working (0 once used up), or null when it has no limit. */
+  usesLeft: number | null;
+  /** Visitors must enter a password before they are redirected. The password itself is never sent back. */
+  hasPassword: boolean;
   /** The owner's labels, lowercase and sorted. Empty for links that aren't the caller's own (tags are private). */
   tags: string[];
 }
@@ -217,10 +223,18 @@ export interface AdminReport {
 /** "anonymous", "apikey", a user id, or "" for every link. */
 export type OwnerFilter = string;
 
+/** The shortest and longest link password the server accepts. Keep in step with LinkRules.MinPasswordLength and MaxPasswordLength. */
+export const MIN_PASSWORD_LENGTH = 6;
+export const MAX_PASSWORD_LENGTH = 128;
+
 export interface CreateLinkInput {
   url: string;
   customCode?: string;
   expiresAt?: string;
+  /** 1 to 1,000,000; signed-in users only. */
+  maxClicks?: number;
+  /** Visitors must enter this (6 to 128 characters) before they are redirected. Signed-in users only. */
+  password?: string;
   /** Signed-in users only; see TAG_LIMITS in tags.ts. */
   tags?: string[];
 }
@@ -246,6 +260,14 @@ export interface UpdateLinkInput {
   expiresAt?: string;
   /** Remove the expiry so the link never expires (can't be sent together with expiresAt). */
   clearExpiry?: boolean;
+  /** A new click limit, 1 to 1,000,000; uses already made still count. */
+  maxClicks?: number;
+  /** Remove the click limit (and reset its count); can't be sent together with maxClicks. */
+  clearMaxClicks?: boolean;
+  /** Set or replace the password visitors must enter (6 to 128 characters). */
+  password?: string;
+  /** Remove the password so the link opens straight away (can't be sent together with password). */
+  clearPassword?: boolean;
   /** Replaces the link's tags; an empty list removes them. Only the link's owner can change them. */
   tags?: string[];
 }
@@ -472,6 +494,15 @@ export function loginUrl(provider: Provider, returnTo: string): string {
   return `/auth/login/${provider}?returnUrl=${encodeURIComponent(returnTo)}`;
 }
 
+/** The largest click limit the server accepts. Keep in step with LinkRules.MaxClickLimit. */
+export const MAX_CLICK_LIMIT = 1_000_000;
+
+/** The link has a click limit and every use has been made. */
+export function isUsedUp(link: Link): boolean {
+  return link.usesLeft === 0;
+}
+
+/** The link no longer works because its expiry has passed or its uses are all gone (the server treats both alike). */
 export function isExpired(link: Link, now = new Date()): boolean {
-  return link.expiresAt !== null && new Date(link.expiresAt) <= now;
+  return (link.expiresAt !== null && new Date(link.expiresAt) <= now) || isUsedUp(link);
 }

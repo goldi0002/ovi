@@ -174,6 +174,43 @@ public sealed class LinkTagsTests : IDisposable
     }
 
     [TestMethod]
+    public async Task Tags_live_alongside_a_click_limit_and_a_password()
+    {
+        var ada = await _factory.CreateUserClientAsync("ada");
+        var res = await ada.PostAsJsonAsync("/api/links",
+            new CreateLinkRequest("https://example.com/both", "both", MaxClicks: 5, Password: "secret-pw", Tags: ["Work"]));
+        Assert.AreEqual(HttpStatusCode.Created, res.StatusCode, await res.Content.ReadAsStringAsync());
+        var made = (await res.Content.ReadFromJsonAsync<LinkResponse>())!;
+        Assert.AreEqual(5, made.MaxClicks);
+        Assert.IsTrue(made.HasPassword);
+        CollectionAssert.AreEqual(new[] { "work" }, made.Tags.ToArray());
+
+        // A body with only tags is a valid edit, and leaves the limit and the password alone.
+        res = await ada.PatchAsJsonAsync("/api/links/both", new { tags = new[] { "home" } });
+        Assert.AreEqual(HttpStatusCode.OK, res.StatusCode, await res.Content.ReadAsStringAsync());
+        var edited = (await res.Content.ReadFromJsonAsync<LinkResponse>())!;
+        CollectionAssert.AreEqual(new[] { "home" }, edited.Tags.ToArray());
+        Assert.AreEqual(5, edited.MaxClicks);
+        Assert.IsTrue(edited.HasPassword);
+
+        // And the other way round: clearing the limit and the password keeps the tags.
+        res = await ada.PatchAsJsonAsync("/api/links/both", new UpdateLinkRequest(ClearMaxClicks: true, ClearPassword: true));
+        Assert.AreEqual(HttpStatusCode.OK, res.StatusCode, await res.Content.ReadAsStringAsync());
+        edited = (await res.Content.ReadFromJsonAsync<LinkResponse>())!;
+        Assert.IsNull(edited.MaxClicks);
+        Assert.IsFalse(edited.HasPassword);
+        CollectionAssert.AreEqual(new[] { "home" }, edited.Tags.ToArray());
+
+        // Several fields at once, with a bad tag: nothing changes.
+        res = await ada.PatchAsJsonAsync("/api/links/both", new UpdateLinkRequest(MaxClicks: 3, Password: "another-pw", Tags: ["no way"]));
+        StringAssert.Contains(await ErrorFor(res, "tags"), "1-32 characters");
+        var read = (await (await ada.GetAsync("/api/links/both")).Content.ReadFromJsonAsync<LinkResponse>())!;
+        Assert.IsNull(read.MaxClicks);
+        Assert.IsFalse(read.HasPassword);
+        CollectionAssert.AreEqual(new[] { "home" }, read.Tags.ToArray());
+    }
+
+    [TestMethod]
     public async Task Bad_tags_on_edit_are_refused_and_change_nothing()
     {
         var ada = await _factory.CreateUserClientAsync("ada");
@@ -306,6 +343,30 @@ public sealed class LinkTagsTests : IDisposable
         CollectionAssert.AreEqual(new[] { "docs", "work" },
             links["ada-one"].GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ToArray());
         Assert.AreEqual(0, links["ada-two"].GetProperty("tags").GetArrayLength());
+    }
+
+    [TestMethod]
+    public async Task A_protected_limited_link_exports_its_tags_and_deleting_the_account_erases_them()
+    {
+        var ada = await _factory.CreateUserClientAsync("ada");
+        var res = await ada.PostAsJsonAsync("/api/links",
+            new CreateLinkRequest("https://example.com/both", "both", MaxClicks: 5, Password: "secret-pw", Tags: ["private"]));
+        Assert.AreEqual(HttpStatusCode.Created, res.StatusCode, await res.Content.ReadAsStringAsync());
+
+        var text = await ada.GetStringAsync("/api/profile/export");
+        Assert.IsFalse(text.Contains("secret-pw"), "the export never holds a password");
+        var link = JsonDocument.Parse(text).RootElement.GetProperty("links")[0];
+        Assert.IsTrue(link.GetProperty("hasPassword").GetBoolean());
+        Assert.AreEqual(5, link.GetProperty("maxClicks").GetInt32());
+        CollectionAssert.AreEqual(new[] { "private" }, link.GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ToArray());
+
+        var delete = new HttpRequestMessage(HttpMethod.Delete, "/api/profile") { Content = JsonContent.Create(new { confirm = "delete" }) };
+        Assert.AreEqual(HttpStatusCode.NoContent, (await ada.SendAsync(delete)).StatusCode);
+        using var scope = _factory.Services.CreateScope();
+        var row = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Links.IgnoreQueryFilters().SingleAsync(l => l.Code == "both");
+        Assert.AreEqual(0, row.Tags.Length);
+        Assert.IsNull(row.PasswordHash);
+        Assert.AreEqual("", row.Url);
     }
 
     // ---- The database ----

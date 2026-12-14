@@ -56,7 +56,7 @@ public static class AccountDataEndpoints
         .Produces(StatusCodes.Status403Forbidden);
 
         // Deleting removes the account, its API keys and every click, signs everyone out, and erases the destination
-        // of each link. The short codes stay reserved (as deleted links), so nobody can take over a code that is
+        // of each link (and its password hash). The short codes stay reserved (as deleted links), so nobody can take over a code that is
         // printed or shared somewhere and point it at something else.
         api.MapDelete("/", async ([FromBody] DeleteAccountRequest? request, HttpContext http, AppDbContext db, TimeProvider time, RedirectCache cache) =>
         {
@@ -75,6 +75,7 @@ public static class AccountDataEndpoints
             await db.Clicks.Where(c => mine.Any(l => l.Id == c.LinkId)).ExecuteDeleteAsync();
             await mine.ExecuteUpdateAsync(s => s
                 .SetProperty(l => l.Url, "")
+                .SetProperty(l => l.PasswordHash, (string?)null)
                 .SetProperty(l => l.Clicks, 0)
                 .SetProperty(l => l.LastClickedAt, (DateTime?)null)
                 .SetProperty(l => l.Tags, Array.Empty<string>())
@@ -165,9 +166,14 @@ public static class AccountDataEndpoints
             w.WriteString("code", l.Code);
             w.WriteString("shortUrl", urls.For(l.Code));
             w.WriteString("url", l.Url);
+            // Whether the link has a password, never the password's hash.
+            w.WriteBoolean("hasPassword", l.PasswordHash is not null);
             w.WriteNumber("clicks", l.Clicks);
             w.WriteString("createdAt", l.CreatedAt);
             WriteDate(w, "expiresAt", l.ExpiresAt);
+            if (l.MaxClicks is { } maxClicks) w.WriteNumber("maxClicks", maxClicks);
+            else w.WriteNull("maxClicks");
+            w.WriteNumber("uses", l.Uses);
             WriteDate(w, "lastClickedAt", l.LastClickedAt);
             WriteDate(w, "deletedAt", l.DeletedAt);
             w.WriteStartArray("tags");

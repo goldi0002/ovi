@@ -59,3 +59,22 @@ export function niceMax(value: number): number {
 export function displayUrl(url: string): string {
   return url.replace(/^https?:\/\//, "");
 }
+
+/**
+ * Reads a click-limit box: undefined when it is empty, otherwise the number typed. Digit separators ("1,000", "1 000",
+ * "1_000") are dropped. Anything that still isn't a whole number becomes 0, so the server answers with its own message
+ * about the allowed range.
+ */
+export function parseClickLimit(value: string): number | undefined {
+  const text = value.trim().replace(/[,_\s]/g, "");
+  if (!text) return undefined;
+  const n = Number(text);
+  return Number.isSafeInteger(n) ? n : 0;
+}
+
+/** "3 of 10 uses left", "1 of 1 use left" or "Used up", for a link with a click limit; null when it has none. */
+export function usesLeftText(link: { maxClicks: number | null; usesLeft: number | null }): string | null {
+  if (link.maxClicks === null || link.usesLeft === null) return null;
+  if (link.usesLeft === 0) return "Used up";
+  return `${link.usesLeft.toLocaleString()} of ${link.maxClicks.toLocaleString()} ${link.maxClicks === 1 ? "use" : "uses"} left`;
+}

@@ -23,6 +23,8 @@ public static class RateLimits
         var reportLimit = config.GetValue("RateLimits:ReportPerHour", 10);
 
         services.AddSingleton<ApiKeyThrottle>();
+        // Wrong passwords on protected links are counted per client and per link (see LinkPasswordThrottle).
+        services.AddSingleton<LinkPasswordThrottle>();
         // Making and changing links is limited per link, not per request, by CreateBudget (an endpoint filter).
         services.AddSingleton<CreateBudget>();
         return services.AddRateLimiter(options =>

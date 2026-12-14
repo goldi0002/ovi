@@ -140,6 +140,9 @@ public sealed class ClientInfoTests
     [DataRow("Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36", "Tablet", "Chrome")]
     [DataRow("Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", "Bot", null)]
     [DataRow("curl/8.5.0", "Bot", null)]
+    [DataRow("WhatsApp/2.23.20.0 A", "Bot", null)]
+    [DataRow("WhatsApp/2.24.1.73 i", "Bot", null)]
+    [DataRow("Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36 WhatsApp/2.24.1.73", "Mobile", "Chrome")]
     [DataRow("", "Other", null)]
     [DataRow(null, "Other", null)]
     public void Parses_user_agents(string? userAgent, string device, string? browser)

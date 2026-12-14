@@ -12,8 +12,8 @@ using Ovi.Api.Data;
 namespace Ovi.Api.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261213043626_AddLinkTags")]
-    partial class AddLinkTags
+    [Migration("20261213043630_AddLinkMaxClicks")]
+    partial class AddLinkMaxClicks
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -258,33 +258,28 @@ namespace Ovi.Api.Data.Migrations
                     b.Property<DateTime?>("LastClickedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int?>("OwnerId")
+                    b.Property<int?>("MaxClicks")
                         .HasColumnType("integer");
 
-                    b.PrimitiveCollection<string[]>("Tags")
-                        .IsRequired()
-                        .HasColumnType("text[]");
+                    b.Property<int?>("OwnerId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Url")
                         .IsRequired()
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)");
 
+                    b.Property<int>("Uses")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.HasIndex("Tags");
-
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Tags"), "gin");
-
                     b.HasIndex("OwnerId", "CreatedAt");
 
-                    b.ToTable("Links", t =>
-                        {
-                            t.HasCheckConstraint("CK_Links_Tags_Count", "cardinality(\"Tags\") <= 10");
-                        });
+                    b.ToTable("Links");
                 });
 
             modelBuilder.Entity("Ovi.Api.Data.LinkReport", b =>

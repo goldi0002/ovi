@@ -1,7 +1,7 @@
 import { ArrowRight, ChevronDown, CircleAlert, ClipboardPaste, Link as LinkIcon, SlidersHorizontal, Tags } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError, type Link, type OviApi } from "../api";
-import { isoToLocalInput, localInputToIso } from "../format";
+import { ApiError, MAX_CLICK_LIMIT, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, type Link, type OviApi } from "../api";
+import { isoToLocalInput, localInputToIso, parseClickLimit } from "../format";
 import { button, errorBox, field, focusRing, hint, input } from "../ui";
 import { EMPTY_UTM, hasUtm, UTM_FIELDS, withUtm, type UtmKey, type UtmValues } from "../utm";
 import { BulkShortenForm } from "./BulkShortenForm";
@@ -54,6 +54,8 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   const [utm, setUtm] = useState<UtmValues>(EMPTY_UTM);
   const [customCode, setCustomCode] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
+  const [maxClicks, setMaxClicks] = useState("");
+  const [password, setPassword] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [tagDraftPending, setTagDraftPending] = useState(false);
   // Tags belong to an account; the admin API key has none, so the server would refuse them.
@@ -98,11 +100,18 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
         url: destination,
         customCode: (showOptions && signedIn && customCode.trim()) || undefined,
         expiresAt: showOptions ? localInputToIso(expiresAt) : undefined,
-        tags: showOptions && canTag && tags.length > 0 ? tags : undefined,
+        maxClicks: showOptions && signedIn ? parseClickLimit(maxClicks) : undefined,
+        // Sent even when the options are folded away: a typed password must never be dropped silently, or the
+        // link would be open while its maker believes it is protected.
+        password: (signedIn && password) || undefined,
+        // Like the password, tags are sent even when the options are folded away, so they are never dropped silently.
+        tags: canTag && tags.length > 0 ? tags : undefined,
       });
       setUrl("");
       setCustomCode("");
       setExpiresAt("");
+      setMaxClicks("");
+      setPassword("");
       setTags([]);
       onCreated(link); // the campaign tags stay, since several links often share them
     } catch (err) {
@@ -149,7 +158,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
               onClick={() => setShowOptions((v) => !v)}
             >
               <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-              Code, expiry and tags
+              Code, expiry, click limit, password and tags
               <ChevronDown className={`size-3.5 transition-transform duration-200 ${showOptions ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
           </div>
@@ -292,6 +301,47 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
                 />
                 <span id="expires-hint" className={hint}>
                   {signedIn ? "Leave empty to keep the link for good." : `At most ${anonymousLinkDays} days without an account.`}
+                </span>
+              </label>
+              <label className={field}>
+                <span>
+                  Click limit <span className="font-normal text-muted">(optional)</span>
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={String(MAX_CLICK_LIMIT).length + 2}
+                  placeholder="No limit"
+                  value={maxClicks}
+                  onChange={(e) => setMaxClicks(e.target.value)}
+                  disabled={!signedIn}
+                  aria-describedby="max-clicks-hint"
+                  className={`${input} font-normal disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted`}
+                />
+                <span id="max-clicks-hint" className={hint}>
+                  {signedIn ? "1 makes a one-time link. Link previews and bots don't use it up." : "Sign in to limit how many times a link opens."}
+                </span>
+              </label>
+              <label className={field}>
+                <span>
+                  Password <span className="font-normal text-muted">(optional)</span>
+                </span>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={!signedIn}
+                  minLength={MIN_PASSWORD_LENGTH}
+                  maxLength={MAX_PASSWORD_LENGTH}
+                  autoComplete="new-password"
+                  aria-describedby="password-hint"
+                  className={`${input} font-normal disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted`}
+                />
+                <span id="password-hint" className={hint}>
+                  {signedIn
+                    ? `Visitors must enter it before they are sent on. ${MIN_PASSWORD_LENGTH}–${MAX_PASSWORD_LENGTH} characters.`
+                    : "Sign in to protect a link with a password."}
                 </span>
               </label>
               <div className={`${field} col-span-2 max-sm:col-span-1`}>

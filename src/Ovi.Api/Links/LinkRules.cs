@@ -126,6 +126,47 @@ public static class LinkRules
         return null;
     }
 
+    /// <summary>The shortest password a link may have. Wrong guesses are rate limited per client and per link.</summary>
+    public const int MinPasswordLength = 6;
+
+    /// <summary>The longest password a link may have, so hashing one stays cheap.</summary>
+    public const int MaxPasswordLength = 128;
+
+    /// <summary>
+    /// Checks a password someone wants to put on a link (when it is made or changed). Returns why it can't be used, or
+    /// null. Only signed-in callers may protect a link, since an anonymous link has nobody to manage it. The password is
+    /// used exactly as typed: no trimming, so what the visitor types must match.
+    /// </summary>
+    public static string? PasswordProblem(string password, bool anonymous)
+    {
+        if (anonymous)
+            return "Sign in to protect a link with a password.";
+        if (password.Length < MinPasswordLength || password.Length > MaxPasswordLength)
+            return $"The password must be {MinPasswordLength} to {MaxPasswordLength} characters.";
+        if (password.Any(char.IsControl))
+            return "The password can't contain control characters.";
+        return null;
+    }
+
+    /// <summary>The highest click limit a link may have.</summary>
+    public const int MaxClickLimit = 1_000_000;
+
+    /// <summary>
+    /// Checks a requested click limit (null for none) for a link that is or will be <paramref name="anonymous"/>.
+    /// Returns why it can't be used, or null. Only signed-in users and the admin may set one, like a custom code: an
+    /// anonymous visitor can't see or edit their links, so they couldn't tell when a limited link had stopped working.
+    /// </summary>
+    public static string? MaxClicksProblem(int? maxClicks, bool anonymous)
+    {
+        if (maxClicks is not { } max)
+            return null;
+        if (anonymous)
+            return "Sign in to limit how many times a link can be used.";
+        if (max is < 1 or > MaxClickLimit)
+            return $"The click limit must be a whole number from 1 to {MaxClickLimit.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}.";
+        return null;
+    }
+
     /// <summary>The most tags one link may have.</summary>
     public const int MaxTags = 10;
 

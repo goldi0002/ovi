@@ -239,7 +239,7 @@ describe("tags on the create card", () => {
   it("sends the tags with a new link and clears them afterwards", async () => {
     const { store, fetchMock, u } = await open(ada);
     await u.type(screen.getByLabelText("Long URL"), "https://example.com/");
-    await u.click(screen.getByRole("button", { name: "Code, expiry and tags" }));
+    await u.click(screen.getByRole("button", { name: "Code, expiry, click limit, password and tags" }));
     await u.type(screen.getByRole("textbox", { name: /Tags/ }), "Launch, work{Enter}");
     await u.click(screen.getByRole("button", { name: "Shorten URL" }));
     await screen.findByRole("region", { name: "New short link" });
@@ -255,7 +255,7 @@ describe("tags on the create card", () => {
   it("doesn't shorten without a typed tag that can't be added", async () => {
     const { fetchMock, u } = await open(ada);
     await u.type(screen.getByLabelText("Long URL"), "https://example.com/");
-    await u.click(screen.getByRole("button", { name: "Code, expiry and tags" }));
+    await u.click(screen.getByRole("button", { name: "Code, expiry, click limit, password and tags" }));
     await u.type(screen.getByRole("textbox", { name: /Tags/ }), "no way!");
     await u.click(screen.getByRole("button", { name: "Shorten URL" }));
 
@@ -267,7 +267,7 @@ describe("tags on the create card", () => {
   it("isn't offered to the admin API key, and no tags are sent", async () => {
     sessionStorage.setItem("ovi.apiKey", "good-key");
     const { fetchMock, u } = await open(null);
-    await u.click(screen.getByRole("button", { name: "Code, expiry and tags" }));
+    await u.click(screen.getByRole("button", { name: "Code, expiry, click limit, password and tags" }));
     expect(screen.getByRole("textbox", { name: /Tags/ })).toBeDisabled();
     expect(screen.getByText("The admin key has no account to tag links for.")).toBeInTheDocument();
     // The custom code is still the admin's to choose.
@@ -282,7 +282,7 @@ describe("tags on the create card", () => {
 
   it("doesn't let anonymous visitors tag links", async () => {
     const { u } = await open(null);
-    await u.click(screen.getByRole("button", { name: "Code, expiry and tags" }));
+    await u.click(screen.getByRole("button", { name: "Code, expiry, click limit, password and tags" }));
     expect(screen.getByRole("textbox", { name: /Tags/ })).toBeDisabled();
     expect(screen.getByText(/Sign in to tag your links/)).toBeInTheDocument();
   });
