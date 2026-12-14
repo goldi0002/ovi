@@ -124,8 +124,10 @@ public static class LinkEndpoints
             if (ownerBlocked || blocked.IsBlockedUrl(link.Url) || !LinkRules.IsWebUrl(link.Url))
                 return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Disabled, Disabled());
 
-            // A used-up link says so at once, rather than asking for a password it can no longer use (the database
-            // check in ClickLimit.GateAsync, on the redirect itself, is the one that counts).
+            // A used-up link says so at once, rather than asking for a password it can no longer use. This reads the
+            // possibly cached Link, for every click-limited link, so a stale entry can only refuse early (a 410 for a
+            // few seconds after the limit was raised on another server); it can never let a visit past the limit,
+            // because each use is always taken against the database by ClickLimit.GateAsync.
             if (link.IsUsedUp) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Expired, ClickLimit.UsedUp());
             // Protected links never redirect from here, cached or not: the visitor gets the password form (POST /{code}).
             if (link.PasswordHash is not null) return LinkPasswordPage.Prompt(request.HttpContext, link.Code);

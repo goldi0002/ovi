@@ -720,6 +720,51 @@ public sealed class PasswordLinkTests
         Assert.AreEqual(HttpStatusCode.SeeOther, (await factory.CreateUnauthedClient().SendAsync(Unlock("once2", Secret))).StatusCode, "a person still gets the one use");
     }
 
+    [TestMethod]
+    public async Task Parallel_right_passwords_open_a_one_time_link_exactly_once()
+    {
+        // Limits high enough that no post is throttled, so every one but the winner must get 410.
+        using var factory = Limited(perClient: 100, perLink: 100);
+        await CreateOneTimeProtectedAsync(factory, "race2");
+        var visitor = factory.CreateUnauthedClient();
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => visitor.SendAsync(Unlock("race2", Secret, accept: null))));
+        var codes = answers.Select(a => a.StatusCode).ToList();
+        Assert.AreEqual(1, codes.Count(c => c == HttpStatusCode.SeeOther), string.Join(",", codes));
+        Assert.AreEqual(19, codes.Count(c => c == HttpStatusCode.Gone), string.Join(",", codes));
+        Assert.AreEqual(1, (await LinkAsync(factory, "race2")).Uses);
+        Assert.AreEqual(1, await InDb(factory, db => db.Clicks.CountAsync()));
+    }
+
+    [TestMethod]
+    public async Task A_429_or_503_on_a_protected_click_limited_link_uses_nothing()
+    {
+        using var factory = Limited(perClient: 1, perLink: 100, concurrent: 1);
+        await CreateOneTimeProtectedAsync(factory, "once3");
+        var throttle = factory.Services.GetRequiredService<LinkPasswordThrottle>();
+        var visitor = factory.CreateUnauthedClient();
+
+        // 503: no check slot free, even with the right password.
+        Assert.IsTrue(throttle.TryEnterCheck(), "take the only slot, as a check in progress would");
+        try
+        {
+            Assert.AreEqual(HttpStatusCode.ServiceUnavailable, (await visitor.SendAsync(Unlock("once3", Secret))).StatusCode);
+        }
+        finally { throttle.ExitCheck(); }
+        Assert.AreEqual(0, (await LinkAsync(factory, "once3")).Uses, "a 503 uses nothing");
+
+        // 429: the client's one try a minute goes on a wrong password, so the right one is turned away.
+        Assert.AreEqual(HttpStatusCode.Unauthorized, (await visitor.SendAsync(Unlock("once3", "not it"))).StatusCode);
+        Assert.AreEqual(HttpStatusCode.TooManyRequests, (await visitor.SendAsync(Unlock("once3", Secret))).StatusCode);
+        Assert.AreEqual(0, (await LinkAsync(factory, "once3")).Uses, "a 429 uses nothing");
+        Assert.AreEqual(0, await InDb(factory, db => db.Clicks.CountAsync()));
+
+        // The use is still there for the next minute.
+        factory.Time.Advance(TimeSpan.FromMinutes(1));
+        Assert.AreEqual(HttpStatusCode.SeeOther, (await visitor.SendAsync(Unlock("once3", Secret))).StatusCode);
+        Assert.AreEqual(1, (await LinkAsync(factory, "once3")).Uses);
+    }
+
     // ---- The throttle on its own ----
 
     private static LinkPasswordThrottle Throttle(FakeTimeProvider time, int perClient, int perLink, int maxTracked = LinkPasswordThrottle.DefaultMaxTracked) =>

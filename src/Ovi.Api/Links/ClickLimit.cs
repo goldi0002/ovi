@@ -21,8 +21,10 @@ namespace Ovi.Api.Links;
 /// <item>The redirect is sent with <c>Cache-Control: no-store</c>, so no browser or proxy cache can replay it.</item>
 /// <item>Email security scanners (Safe Links, Proofpoint, Mimecast) open links with ordinary browser User-Agents, so
 /// they do use one; a one-time link sent by email may be used up before the recipient opens it.</item>
-/// <item>The check reads the database every time, never the redirect cache, and fails closed: if the database can't be
-/// reached the visitor gets 503 rather than a redirect that might go past the limit.</item>
+/// <item>Each use is always taken against the database (<see cref="TryUseAsync"/>), never decided from the redirect
+/// cache, and fails closed: if the database can't be reached the visitor gets 503 rather than a redirect that might go
+/// past the limit. The redirect also refuses a link early when its possibly cached copy is already used up; a stale
+/// entry can only refuse early (a 410 shortly after the limit was raised elsewhere), never let a visit past the limit.</item>
 /// </list>
 /// </remarks>
 public static class ClickLimit
