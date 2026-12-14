@@ -22,6 +22,12 @@ public class Link
     public bool Anonymous { get; set; }
 
     /// <summary>
+    /// The PBKDF2 hash of the password a visitor must enter before being redirected (see <c>LinkPasswords</c>), or null
+    /// for a link that opens straight away. Never returned by any API: responses only say whether there is one.
+    /// </summary>
+    public string? PasswordHash { get; set; }
+
+    /// <summary>
     /// How many times the link may be followed, or null for no limit (1 makes a one-time link). See
     /// <see cref="Links.ClickLimit"/> for what counts as a use.
     /// </summary>

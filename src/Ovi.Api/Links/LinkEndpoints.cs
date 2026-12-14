@@ -23,7 +23,7 @@ public static class LinkEndpoints
     public const int MaxCodeRounds = 5;
 
     // Codes never contain dots, so files like /favicon.svg don't match and reach the static-file middleware.
-    private const string CodeRoute = "{code:regex(^[A-Za-z0-9_-]+$)}";
+    internal const string CodeRoute = "{code:regex(^[A-Za-z0-9_-]+$)}";
 
     public static void MapLinkEndpoints(this IEndpointRouteBuilder app)
     {
@@ -124,34 +124,19 @@ public static class LinkEndpoints
             if (ownerBlocked || blocked.IsBlockedUrl(link.Url) || !LinkRules.IsWebUrl(link.Url))
                 return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Disabled, Disabled());
 
-            var (device, browser) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
+            // A used-up link says so at once, rather than asking for a password it can no longer use. This reads the
+            // possibly cached Link, for every click-limited link, so a stale entry can only refuse early (a 410 for a
+            // few seconds after the limit was raised on another server); it can never let a visit past the limit,
+            // because each use is always taken against the database by ClickLimit.GateAsync.
+            if (link.IsUsedUp) return DeadLinkPage.Respond(request.HttpContext, DeadLinkState.Expired, ClickLimit.UsedUp());
+            // Protected links never redirect from here, cached or not: the visitor gets the password form (POST /{code}).
+            if (link.PasswordHash is not null) return LinkPasswordPage.Prompt(request.HttpContext, link.Code);
+
+            var (device, _) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
             // A click-limited link checks and uses its limit in the database, never from the cache.
             if (link.MaxClicks is not null && await ClickLimit.GateAsync(request.HttpContext, db, link, device, log) is { } refused)
                 return refused;
-            if (recorder.ShouldRecord(ClientKey.For(request.HttpContext.Connection.RemoteIpAddress), link.Id, device))
-            {
-                try
-                {
-                    await db.Links.Where(l => l.Id == link.Id)
-                        .ExecuteUpdateAsync(s => s
-                            .SetProperty(l => l.Clicks, l => l.Clicks + 1)
-                            .SetProperty(l => l.LastClickedAt, now));
-                    db.Clicks.Add(new Click
-                    {
-                        LinkId = link.Id,
-                        At = now,
-                        Referrer = ClientInfo.ParseReferrer(request.Headers.Referer),
-                        Device = device,
-                        Browser = browser,
-                    });
-                    await db.SaveChangesAsync();
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    // Counting is secondary: a full or struggling database must not stop the link from working.
-                    log.LogWarning(ex, "Couldn't record a click on {Code}", code);
-                }
-            }
+            await RecordClickAsync(db, recorder, request, link, now, ClientInfo.ParseReferrer(request.Headers.Referer), log);
             return Results.Redirect(LinkRules.RedirectTarget(link.Url));
         })
         .Produces(StatusCodes.Status302Found)
@@ -179,6 +164,41 @@ public static class LinkEndpoints
         .Produces(StatusCodes.Status429TooManyRequests);
     }
 
+    /// <summary>
+    /// Counts one visit (unless the dedupe window says it's a repeat) just before a redirect. Shared by the plain
+    /// redirect and the password form, so a protected link counts only visitors who got through.
+    /// </summary>
+    /// <param name="referrer">The referring site, as <see cref="ClientInfo.ParseReferrer"/> gives it (null for direct).</param>
+    internal static async Task RecordClickAsync(AppDbContext db, ClickRecorder recorder, HttpRequest request, Link link, DateTime now,
+        string? referrer, ILogger log)
+    {
+        var (device, browser) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
+        if (recorder.ShouldRecord(ClientKey.For(request.HttpContext.Connection.RemoteIpAddress), link.Id, device))
+        {
+            try
+            {
+                await db.Links.Where(l => l.Id == link.Id)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(l => l.Clicks, l => l.Clicks + 1)
+                        .SetProperty(l => l.LastClickedAt, now));
+                db.Clicks.Add(new Click
+                {
+                    LinkId = link.Id,
+                    At = now,
+                    Referrer = referrer,
+                    Device = device,
+                    Browser = browser,
+                });
+                await db.SaveChangesAsync();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Counting is secondary: a full or struggling database must not stop the link from working.
+                log.LogWarning(ex, "Couldn't record a click on {Code}", link.Code);
+            }
+        }
+    }
+
     private static IResult SignInRequired() =>
         Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Sign in to see and manage your links.");
 
@@ -186,14 +206,14 @@ public static class LinkEndpoints
     /// Links stop working when their site is on the blocklist (including links made before it was blocked) or their
     /// owner is suspended, so an admin can stop abuse in one step. A stored URL that isn't http or https is never served.
     /// </summary>
-    private static async Task<bool> UnavailableAsync(AppDbContext db, Link link, BlockedSites blocked) =>
+    internal static async Task<bool> UnavailableAsync(AppDbContext db, Link link, BlockedSites blocked) =>
         blocked.IsBlockedUrl(link.Url) || !LinkRules.IsWebUrl(link.Url) ||
         (link.OwnerId is { } owner && await db.Users.AnyAsync(u => u.Id == owner && u.BlockedAt != null));
 
-    private static IResult Disabled() =>
+    internal static IResult Disabled() =>
         Results.Problem(statusCode: StatusCodes.Status410Gone, title: "This link has been disabled.");
 
-    private static IResult Expired() =>
+    internal static IResult Expired() =>
         Results.Problem(statusCode: StatusCodes.Status410Gone, title: "This link has expired.");
 
     private static async Task<IResult> LinkStats(string code, HttpContext http, AppDbContext db, TimeProvider time, int days = 30)
@@ -346,6 +366,8 @@ public static class LinkEndpoints
 
         if (LinkRules.MaxClicksProblem(request.MaxClicks, anonymous) is { } maxClicksProblem)
             errors["maxClicks"] = [maxClicksProblem];
+        if (request.Password is not null && LinkRules.PasswordProblem(request.Password, anonymous) is { } passwordProblem)
+            errors["password"] = [passwordProblem];
 
         if (errors.Count > 0) return Results.ValidationProblem(errors);
 
@@ -367,6 +389,8 @@ public static class LinkEndpoints
 
         var link = NewLink(uri!, code, now, expiresAt, caller);
         link.MaxClicks = request.MaxClicks;
+        // Hashed only now, after every other check, since PBKDF2 is deliberately slow.
+        if (request.Password is not null) link.PasswordHash = LinkPasswords.Hash(request.Password);
         db.Links.Add(link);
         try
         {
@@ -396,6 +420,12 @@ public static class LinkEndpoints
 
         if (request is { Urls: not null, Items: not null })
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["items"] = ["Send either urls or items, not both."] });
+        // Refused rather than ignored, so nobody ends up with unprotected links they believe are protected.
+        if (request?.Password is not null || request?.Items?.Any(it => it?.Password is not null) == true)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["password"] = ["Bulk create can't protect links with a password. Make the links, then set a password on each one."]
+            });
 
         // Both shapes become one list: a URL, an optional custom code and an optional expiry per link.
         var usingItems = request?.Items is not null;
@@ -536,7 +566,7 @@ public static class LinkEndpoints
     private enum LinkSort { Newest, Clicks, Expiring }
 
     /// <summary>
-    /// Changes where a link goes, when it expires and how many times it can be used. The code, clicks and stats stay. Who may do it follows the same rule
+    /// Changes where a link goes, when it expires, how many times it can be used and its password. The code, clicks and stats stay. Who may do it follows the same rule
     /// as delete: the owner or the admin; anyone else gets 404.
     /// </summary>
     private static async Task<IResult> UpdateLink(
@@ -545,10 +575,11 @@ public static class LinkEndpoints
     {
         if (Caller.From(http) is not { SignedIn: true } caller) return SignInRequired();
         if (request is null || (request.Url is null && request.ExpiresAt is null && !request.ClearExpiry
-                                && request.MaxClicks is null && !request.ClearMaxClicks))
+                                && request.MaxClicks is null && !request.ClearMaxClicks
+                                && request.Password is null && !request.ClearPassword))
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["body"] = ["Send a JSON body with a url, an expiresAt, clearExpiry: true, a maxClicks or clearMaxClicks: true."]
+                ["body"] = ["Send a JSON body with a url, an expiresAt, clearExpiry: true, a maxClicks, clearMaxClicks: true, a password or clearPassword: true."]
             });
 
         var link = await db.Links.VisibleTo(caller).FirstOrDefaultAsync(l => l.Code == code);
@@ -573,6 +604,10 @@ public static class LinkEndpoints
             errors["maxClicks"] = ["Send either a maxClicks or clearMaxClicks, not both."];
         else if (LinkRules.MaxClicksProblem(request.MaxClicks, link.Anonymous) is { } maxClicksProblem)
             errors["maxClicks"] = [maxClicksProblem];
+        if (request.ClearPassword && request.Password is not null)
+            errors["password"] = ["Send either a password or clearPassword, not both."];
+        else if (request.Password is not null && LinkRules.PasswordProblem(request.Password, link.Anonymous) is { } passwordProblem)
+            errors["password"] = [passwordProblem];
 
         if (errors.Count > 0) return Results.ValidationProblem(errors);
 
@@ -594,6 +629,8 @@ public static class LinkEndpoints
             db.Entry(link).Property(l => l.Uses).IsModified = true;
         }
         else if (request.MaxClicks is not null) link.MaxClicks = request.MaxClicks;
+        if (request.ClearPassword) link.PasswordHash = null;
+        else if (request.Password is not null) link.PasswordHash = LinkPasswords.Hash(request.Password);
         // Only the changed columns are written, so clicks (and uses) counted meanwhile aren't lost.
         await db.SaveChangesAsync();
         cache.Remove(code);

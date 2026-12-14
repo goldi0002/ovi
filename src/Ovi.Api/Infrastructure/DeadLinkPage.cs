@@ -41,7 +41,7 @@ public static class DeadLinkPage
     /// True when the client asks for text/html itself (not */* or a lookalike type) with a quality above zero, and no
     /// application/json entry ranks higher. The UI's own requests (X-Ovi-Request) always get JSON.
     /// </summary>
-    private static bool WantsHtml(HttpRequest request)
+    internal static bool WantsHtml(HttpRequest request)
     {
         if (request.Headers.ContainsKey(CallerFilter.CsrfHeader)) return false;
         IList<MediaTypeHeaderValue> accept;

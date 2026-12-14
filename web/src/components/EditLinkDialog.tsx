@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ApiError, MAX_CLICK_LIMIT, type Link, type OviApi, type UpdateLinkInput } from "../api";
+import { ApiError, MAX_CLICK_LIMIT, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, type Link, type OviApi, type UpdateLinkInput } from "../api";
 import { isoToLocalInput, localInputToIso, parseClickLimit, usesLeftText } from "../format";
 import { button, errorBox, field, fieldError, hint, input } from "../ui";
 import { useToast } from "./ui/Toast";
@@ -14,13 +14,16 @@ interface Props {
   onUnauthorized: () => void;
 }
 
-/** Changes where a link goes, when it expires and how many times it can be used. The short code, clicks and stats stay the same. */
+/** Changes where a link goes, when it expires, how many times it can be used and its password. The short code, clicks and stats stay the same. */
 export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: Props) {
   const originalExpiry = isoToLocalInput(link.expiresAt);
   const [url, setUrl] = useState(link.url);
   const [expiresAt, setExpiresAt] = useState(originalExpiry);
   const originalLimit = link.maxClicks === null ? "" : String(link.maxClicks);
   const [maxClicks, setMaxClicks] = useState(originalLimit);
+  /** A new password to set; empty keeps the current one (or none). */
+  const [password, setPassword] = useState("");
+  const [removePassword, setRemovePassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -39,6 +42,8 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
       if (limit === undefined) input.clearMaxClicks = true;
       else input.maxClicks = limit;
     }
+    if (password) input.password = password;
+    else if (removePassword && link.hasPassword) input.clearPassword = true;
     return input;
   }
 
@@ -54,7 +59,7 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
       notify(`Saved /${link.code}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return onUnauthorized();
-      if (err instanceof ApiError && (err.fieldErrors.url || err.fieldErrors.expiresAt || err.fieldErrors.maxClicks)) setFieldErrors(err.fieldErrors);
+      if (err instanceof ApiError && (err.fieldErrors.url || err.fieldErrors.expiresAt || err.fieldErrors.maxClicks || err.fieldErrors.password)) setFieldErrors(err.fieldErrors);
       else setError(err instanceof ApiError ? err.message : "Couldn't save the link. Try again.");
       setSaving(false);
     }
@@ -64,6 +69,12 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
   const expiryError = fieldErrors.expiresAt?.[0];
   const limitError = fieldErrors.maxClicks?.[0];
   const usage = usesLeftText(link);
+  const passwordError = fieldErrors.password?.[0];
+  const passwordNote = removePassword
+    ? "The password will be removed when you save, so the link opens straight away."
+    : link.hasPassword
+      ? "This link has a password. Type a new one to change it, or leave empty to keep it."
+      : `Optional. Visitors must enter it before they are sent on. ${MIN_PASSWORD_LENGTH}–${MAX_PASSWORD_LENGTH} characters.`;
 
   return (
     <Dialog title={`Edit /${link.code}`} description="The short link and its clicks stay the same." onClose={onClose}>
@@ -147,6 +158,53 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
             ) : (
               <span id="edit-max-clicks-note" className={hint}>
                 {usage ? `${usage}. Uses already made count toward a new limit; leave empty to remove it.` : "Leave empty for no limit. 1 makes a one-time link."}
+              </span>
+            )}
+          </div>
+
+          <div className={field}>
+            <label htmlFor="edit-password">{link.hasPassword ? "New password" : "Password"}</label>
+            <div className="flex gap-2">
+              <input
+                id="edit-password"
+                type="password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (e.target.value) setRemovePassword(false);
+                }}
+                minLength={MIN_PASSWORD_LENGTH}
+                maxLength={MAX_PASSWORD_LENGTH}
+                autoComplete="new-password"
+                aria-invalid={passwordError ? true : undefined}
+                aria-describedby={passwordError ? "edit-password-error" : "edit-password-note"}
+                className={`${input} font-normal`}
+              />
+              {link.hasPassword &&
+                (removePassword ? (
+                  <button type="button" className={button("default", "md")} onClick={() => setRemovePassword(false)}>
+                    Keep password
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={button("default", "md")}
+                    onClick={() => {
+                      setPassword("");
+                      setRemovePassword(true);
+                    }}
+                  >
+                    Remove password
+                  </button>
+                ))}
+            </div>
+            {passwordError ? (
+              <span id="edit-password-error" className={fieldError}>
+                {passwordError}
+              </span>
+            ) : (
+              <span id="edit-password-note" className={hint}>
+                {passwordNote}
               </span>
             )}
           </div>

@@ -87,3 +87,4 @@ nav:
           - "0002 Bulk link creation": decisions/0002-bulk-link-creation.md
           - "0003 Safe Browsing check": decisions/0003-safe-browsing-check.md
           - "0004 Dead link page": decisions/0004-dead-link-page.md
+          - "0005 Password-protected links": decisions/0005-password-protected-links.md

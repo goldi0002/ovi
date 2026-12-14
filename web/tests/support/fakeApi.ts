@@ -14,6 +14,7 @@ export function link(overrides: Partial<Link> = {}): Link {
     expiresAt: null,
     maxClicks: null,
     usesLeft: null,
+    hasPassword: false,
     ...overrides,
   };
 }
@@ -371,6 +372,8 @@ export function fakeApi({
         clearExpiry?: boolean;
         maxClicks?: number;
         clearMaxClicks?: boolean;
+        password?: string;
+        clearPassword?: boolean;
       };
       const errors: Record<string, string[]> = {};
       if (body.url !== undefined && !/^https?:\/\/\S+$/.test(body.url))
@@ -379,6 +382,8 @@ export function fakeApi({
         errors.expiresAt = ["The expiry date must be in the future."];
       if (body.maxClicks !== undefined && (body.maxClicks < 1 || body.maxClicks > 1_000_000))
         errors.maxClicks = ["The click limit must be a whole number from 1 to 1,000,000."];
+      if (body.password !== undefined && (body.password.length < 6 || body.password.length > 128))
+        errors.password = ["The password must be 6 to 128 characters."];
       if (Object.keys(errors).length > 0) return json(400, { title: "One or more validation errors occurred.", errors });
       if (body.url !== undefined) existing.url = body.url;
       if (body.clearMaxClicks) Object.assign(existing, { maxClicks: null, usesLeft: null });
@@ -388,20 +393,31 @@ export function fakeApi({
       }
       if (body.clearExpiry) existing.expiresAt = null;
       else if (body.expiresAt !== undefined) existing.expiresAt = body.expiresAt;
+      if (body.clearPassword) existing.hasPassword = false;
+      else if (body.password !== undefined) existing.hasPassword = true;
       return json(200, existing);
     }
     if (method === "POST" && url.pathname === "/api/links") {
-      const body = JSON.parse(String(init.body)) as { url: string; customCode?: string; expiresAt?: string; maxClicks?: number };
+      const body = JSON.parse(String(init.body)) as {
+        url: string;
+        customCode?: string;
+        expiresAt?: string;
+        maxClicks?: number;
+        password?: string;
+      };
       if (!/^https?:\/\//.test(body.url))
         return json(400, { title: "Validation failed", errors: { url: ["Url must be an absolute http or https URL."] } });
       if (body.customCode && store.some((l) => l.code === body.customCode))
         return json(409, { title: `Code '${body.customCode}' is already taken.` });
+      if (body.password !== undefined && (body.password.length < 6 || body.password.length > 128))
+        return json(400, { title: "Validation failed", errors: { password: ["The password must be 6 to 128 characters."] } });
       const created = link({
         code: body.customCode ?? "gen1234",
         url: body.url,
         expiresAt: body.expiresAt ?? null,
         maxClicks: body.maxClicks ?? null,
         usesLeft: body.maxClicks ?? null,
+        hasPassword: body.password !== undefined,
       });
       store.unshift(created);
       return json(201, created);

@@ -114,6 +114,7 @@ app.MapApiKeyEndpoints();
 app.MapBioEndpoints();
 app.MapAccountDataEndpoints();
 app.MapLinkEndpoints();
+app.MapLinkPasswordEndpoints();
 app.MapReportEndpoints();
 app.MapAdminEndpoints();
 

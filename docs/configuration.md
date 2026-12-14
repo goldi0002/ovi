@@ -23,6 +23,9 @@
 | `RateLimits:HealthPerMinute` | `RateLimits__HealthPerMinute` | `30` | `/health` (the database check) requests per IP; `/health/live` is not limited |
 | `RateLimits:ReportPerHour` | `RateLimits__ReportPerHour` | `10` | Reports sent per client IP per hour |
 | `RateLimits:ApiKeyFailuresPerMinute` | `RateLimits__ApiKeyFailuresPerMinute` | `10` | Wrong `X-Api-Key` attempts per client per minute before 429, so a key can't be guessed online |
+| `RateLimits:LinkPasswordTriesPerMinute` | `RateLimits__LinkPasswordTriesPerMinute` | `10` | Password tries on [protected links](api/rules.md#password-protected-links) per client per minute, right or wrong (each check costs CPU), before 429 |
+| `RateLimits:LinkPasswordFailuresPerLinkPerMinute` | `RateLimits__LinkPasswordFailuresPerLinkPerMinute` | `30` | Wrong passwords on one protected link per minute, from any client, before 429; stops guessing spread over many addresses. While a link is over it, a client with no wrong password on that link this minute still gets one try a minute, up to this many such tries per link |
+| `RateLimits:LinkPasswordConcurrentChecks` | `RateLimits__LinkPasswordConcurrentChecks` | number of CPUs | Link passwords checked at the same time on the whole server; past that a try gets 503 with `Retry-After: 1` instead of queueing, so password checks can't starve other requests |
 | `Clicks:DedupeSeconds` | `Clicks__DedupeSeconds` | `30` | Repeat visits from the same client to the same link within this window count once |
 | `Clicks:MaxRecordedPerMinute` | `Clicks__MaxRecordedPerMinute` | `1000` | Clicks recorded per minute across the whole site; beyond it, visitors are still redirected but not counted |
 | `Links:ReservedBioHandles` | `Links__ReservedBioHandles` | none | Comma-separated extra [link-in-bio](api/bio.md) handles nobody can take (case-insensitive), on top of the built-in list of names that could pass for Ovi or a well-known service |

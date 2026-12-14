@@ -1,6 +1,6 @@
 import { ArrowRight, ChevronDown, CircleAlert, ClipboardPaste, Link as LinkIcon, SlidersHorizontal, Tags } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError, MAX_CLICK_LIMIT, type Link, type OviApi } from "../api";
+import { ApiError, MAX_CLICK_LIMIT, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, type Link, type OviApi } from "../api";
 import { isoToLocalInput, localInputToIso, parseClickLimit } from "../format";
 import { button, errorBox, field, focusRing, hint, input } from "../ui";
 import { EMPTY_UTM, hasUtm, UTM_FIELDS, withUtm, type UtmKey, type UtmValues } from "../utm";
@@ -54,6 +54,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   const [customCode, setCustomCode] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [maxClicks, setMaxClicks] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const urlRef = useRef<HTMLInputElement>(null);
@@ -90,11 +91,15 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
         customCode: (showOptions && signedIn && customCode.trim()) || undefined,
         expiresAt: showOptions ? localInputToIso(expiresAt) : undefined,
         maxClicks: showOptions && signedIn ? parseClickLimit(maxClicks) : undefined,
+        // Sent even when the options are folded away: a typed password must never be dropped silently, or the
+        // link would be open while its maker believes it is protected.
+        password: (signedIn && password) || undefined,
       });
       setUrl("");
       setCustomCode("");
       setExpiresAt("");
       setMaxClicks("");
+      setPassword("");
       onCreated(link); // the campaign tags stay, since several links often share them
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -140,7 +145,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
               onClick={() => setShowOptions((v) => !v)}
             >
               <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-              Code, expiry and click limit
+              Code, expiry, click limit and password
               <ChevronDown className={`size-3.5 transition-transform duration-200 ${showOptions ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
           </div>
@@ -303,6 +308,27 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
                 />
                 <span id="max-clicks-hint" className={hint}>
                   {signedIn ? "1 makes a one-time link. Link previews and bots don't use it up." : "Sign in to limit how many times a link opens."}
+                </span>
+              </label>
+              <label className={field}>
+                <span>
+                  Password <span className="font-normal text-muted">(optional)</span>
+                </span>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={!signedIn}
+                  minLength={MIN_PASSWORD_LENGTH}
+                  maxLength={MAX_PASSWORD_LENGTH}
+                  autoComplete="new-password"
+                  aria-describedby="password-hint"
+                  className={`${input} font-normal disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted`}
+                />
+                <span id="password-hint" className={hint}>
+                  {signedIn
+                    ? `Visitors must enter it before they are sent on. ${MIN_PASSWORD_LENGTH}–${MAX_PASSWORD_LENGTH} characters.`
+                    : "Sign in to protect a link with a password."}
                 </span>
               </label>
             </div>

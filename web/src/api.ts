@@ -11,6 +11,8 @@ export interface Link {
   maxClicks: number | null;
   /** Uses left before the link stops working (0 once used up), or null when it has no limit. */
   usesLeft: number | null;
+  /** Visitors must enter a password before they are redirected. The password itself is never sent back. */
+  hasPassword: boolean;
 }
 
 export interface Page<T> {
@@ -213,12 +215,18 @@ export interface AdminReport {
 /** "anonymous", "apikey", a user id, or "" for every link. */
 export type OwnerFilter = string;
 
+/** The shortest and longest link password the server accepts. Keep in step with LinkRules.MinPasswordLength and MaxPasswordLength. */
+export const MIN_PASSWORD_LENGTH = 6;
+export const MAX_PASSWORD_LENGTH = 128;
+
 export interface CreateLinkInput {
   url: string;
   customCode?: string;
   expiresAt?: string;
   /** 1 to 1,000,000; signed-in users only. */
   maxClicks?: number;
+  /** Visitors must enter this (6 to 128 characters) before they are redirected. Signed-in users only. */
+  password?: string;
 }
 
 /** POST /api/links/bulk: many links with random codes, all or nothing (signed-in users and the API key only). */
@@ -246,6 +254,10 @@ export interface UpdateLinkInput {
   maxClicks?: number;
   /** Remove the click limit (and reset its count); can't be sent together with maxClicks. */
   clearMaxClicks?: boolean;
+  /** Set or replace the password visitors must enter (6 to 128 characters). */
+  password?: string;
+  /** Remove the password so the link opens straight away (can't be sent together with password). */
+  clearPassword?: boolean;
 }
 
 /** Which links to list: every one, those still working, or those past their expiry. */

@@ -1,4 +1,4 @@
-import { ChartColumn, ChevronLeft, ChevronRight, Copy, Download, Link2, Pencil, Plus, QrCode, RefreshCw, SearchX, Trash2, X } from "lucide-react";
+import { ChartColumn, ChevronLeft, ChevronRight, Copy, Download, Link2, Lock, Pencil, Plus, QrCode, RefreshCw, SearchX, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, isExpired, isUsedUp, type Link, type LinkSort, type LinkStatus, type OviApi, type Page } from "../api";
 import { displayUrl, formatDateTime, formatRelative, usesLeftText } from "../format";
@@ -448,6 +448,12 @@ export function LinksTable({ api, onUnauthorized }: Props) {
                       >
                         /{link.code}
                       </a>
+                      {link.hasPassword && (
+                        <span className="ml-1.5 inline-flex align-middle text-muted" title="Needs a password to open">
+                          <Lock className="size-3.5" aria-hidden="true" />
+                          <span className="sr-only">(needs a password)</span>
+                        </span>
+                      )}
                     </td>
                     <td className={`${td} truncate text-muted max-md:col-span-2 max-md:row-start-2 max-md:text-[0.8125rem]`} title={link.url}>
                       {link.url}

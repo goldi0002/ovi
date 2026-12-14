@@ -72,7 +72,8 @@ cat urls.txt | ovi shorten -                        # one URL per line
 - `--code CODE` picks the short code. It works with a single URL only.
 - `--expires WHEN` takes a date (`2030-01-01`), a date and time (`2030-01-01T09:00:00Z`) or a span from now (`12h`, `30d`, `2w`). Dates without a time zone are UTC. A date in the past is refused before anything is sent.
 - `--copy` copies the first short link to the clipboard (`pbcopy`, `clip`, `wl-copy` or `xclip`). If none is found it says so and still prints the link.
-- `--json` prints the server's link object (one URL) or an array of them (several).
+- `--json` prints the server's link object (one URL) or an array of them (several), including `hasPassword`.
+- There is no password option on purpose: a password typed on a command line ends up in shell history and the process list. To [protect a link with a password](api/rules.md#password-protected-links), use the web app or `PATCH /api/links/{code}` with `{"password": "..."}`.
 
 ### `ovi list`
 

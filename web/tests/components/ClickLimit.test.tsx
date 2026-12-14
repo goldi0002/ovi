@@ -45,7 +45,7 @@ describe("click limit on the create card", () => {
     render(<App />);
     await screen.findByLabelText("Long URL");
     const u = userEvent.setup();
-    await u.click(screen.getByRole("button", { name: "Code, expiry and click limit" }));
+    await u.click(screen.getByRole("button", { name: "Code, expiry, click limit and password" }));
     return { ...api, u };
   }
 
