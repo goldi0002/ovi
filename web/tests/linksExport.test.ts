@@ -4,13 +4,13 @@ import { linksFileName, linksToCsv, shortLinksText } from "@/linksExport";
 describe("links export", () => {
   it("writes a header and one row per link", () => {
     const csv = linksToCsv([
-      link({ code: "docs", url: "https://example.com/a,b", clicks: 3, createdAt: "2026-11-01T10:00:00Z", expiresAt: "2026-12-01T00:00:00Z" }),
+      link({ code: "docs", url: "https://example.com/a,b", clicks: 3, createdAt: "2026-11-01T10:00:00Z", expiresAt: "2026-12-01T00:00:00Z", tags: ["launch", "work"] }),
       link({ code: "x", createdAt: "2026-11-02T10:00:00Z" }),
     ]);
     expect(csv.split("\r\n")).toEqual([
-      "code,short_url,destination,clicks,created,expires",
-      'docs,https://ovi.test/docs,"https://example.com/a,b",3,2026-11-01T10:00:00Z,2026-12-01T00:00:00Z',
-      "x,https://ovi.test/x,https://example.com/some/long/path,0,2026-11-02T10:00:00Z,",
+      "code,short_url,destination,clicks,created,expires,tags",
+      'docs,https://ovi.test/docs,"https://example.com/a,b",3,2026-11-01T10:00:00Z,2026-12-01T00:00:00Z,launch work',
+      "x,https://ovi.test/x,https://example.com/some/long/path,0,2026-11-02T10:00:00Z,,",
       "",
     ]);
   });

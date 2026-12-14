@@ -1,10 +1,13 @@
 import type { Link } from "./api";
 import { csvRows, saveCsv } from "./csv";
 
-/** The links as CSV text: code, short URL, destination, clicks, created and expires (ISO 8601, empty when it never expires). */
+/**
+ * The links as CSV text: code, short URL, destination, clicks, created, expires (ISO 8601, empty when it never expires)
+ * and tags (separated by spaces, which a tag can't contain).
+ */
 export function linksToCsv(links: Link[]): string {
-  const rows: (string | number)[][] = [["code", "short_url", "destination", "clicks", "created", "expires"]];
-  for (const l of links) rows.push([l.code, l.shortUrl, l.url, l.clicks, l.createdAt, l.expiresAt ?? ""]);
+  const rows: (string | number)[][] = [["code", "short_url", "destination", "clicks", "created", "expires", "tags"]];
+  for (const l of links) rows.push([l.code, l.shortUrl, l.url, l.clicks, l.createdAt, l.expiresAt ?? "", (l.tags ?? []).join(" ")]);
   return csvRows(rows);
 }
 

@@ -14,10 +14,10 @@ HTTP/1.1 201 Created
   "items": [
     { "code": "aB3xK9q", "shortUrl": "http://localhost:5080/aB3xK9q", "qrCodeUrl": "http://localhost:5080/aB3xK9q/qr",
       "url": "https://example.com/a", "clicks": 0, "createdAt": "2026-11-18T10:00:00Z", "lastClickedAt": null,
-      "expiresAt": "2030-01-01T00:00:00Z" },
+      "expiresAt": "2030-01-01T00:00:00Z", "tags": [] },
     { "code": "Tz7mQ2w", "shortUrl": "http://localhost:5080/Tz7mQ2w", "qrCodeUrl": "http://localhost:5080/Tz7mQ2w/qr",
       "url": "https://example.com/b", "clicks": 0, "createdAt": "2026-11-18T10:00:00Z", "lastClickedAt": null,
-      "expiresAt": "2030-01-01T00:00:00Z" }
+      "expiresAt": "2030-01-01T00:00:00Z", "tags": [] }
   ]
 }
 ```

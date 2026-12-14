@@ -5,6 +5,7 @@ import { isoToLocalInput, localInputToIso, parseClickLimit } from "../format";
 import { button, errorBox, field, focusRing, hint, input } from "../ui";
 import { EMPTY_UTM, hasUtm, UTM_FIELDS, withUtm, type UtmKey, type UtmValues } from "../utm";
 import { BulkShortenForm } from "./BulkShortenForm";
+import { TagInput } from "./TagInput";
 import { SegmentedControl, Spinner } from "./ui/primitives";
 
 type Mode = "one" | "many";
@@ -55,6 +56,10 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   const [expiresAt, setExpiresAt] = useState("");
   const [maxClicks, setMaxClicks] = useState("");
   const [password, setPassword] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagDraftPending, setTagDraftPending] = useState(false);
+  // Tags belong to an account; the admin API key has none, so the server would refuse them.
+  const canTag = signedIn && !api.isAdmin;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const urlRef = useRef<HTMLInputElement>(null);
@@ -77,6 +82,11 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    // Text left in the tag field that can't be a tag: let the person fix it rather than shorten without it.
+    if (showOptions && canTag && tagDraftPending) {
+      document.getElementById("shorten-tags")?.focus();
+      return;
+    }
     const tagged = showUtm && hasUtm(utm);
     const destination = tagged ? withUtm(url, utm) : url.trim();
     // Only when tags were added; otherwise the server's own message is the one to show.
@@ -94,12 +104,15 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
         // Sent even when the options are folded away: a typed password must never be dropped silently, or the
         // link would be open while its maker believes it is protected.
         password: (signedIn && password) || undefined,
+        // Like the password, tags are sent even when the options are folded away, so they are never dropped silently.
+        tags: canTag && tags.length > 0 ? tags : undefined,
       });
       setUrl("");
       setCustomCode("");
       setExpiresAt("");
       setMaxClicks("");
       setPassword("");
+      setTags([]);
       onCreated(link); // the campaign tags stay, since several links often share them
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -145,7 +158,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
               onClick={() => setShowOptions((v) => !v)}
             >
               <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-              Code, expiry, click limit and password
+              Code, expiry, click limit, password and tags
               <ChevronDown className={`size-3.5 transition-transform duration-200 ${showOptions ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
           </div>
@@ -331,6 +344,21 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
                     : "Sign in to protect a link with a password."}
                 </span>
               </label>
+              <div className={`${field} col-span-2 max-sm:col-span-1`}>
+                <label htmlFor="shorten-tags">
+                  Tags <span className="font-normal text-muted">(optional)</span>
+                </label>
+                {canTag ? (
+                  <TagInput id="shorten-tags" tags={tags} onChange={setTags} onPendingChange={setTagDraftPending} />
+                ) : (
+                  <>
+                    <input id="shorten-tags" type="text" disabled aria-describedby="shorten-tags-note" className={`${input} font-normal`} />
+                    <span id="shorten-tags-note" className={hint}>
+                      {signedIn ? "The admin key has no account to tag links for." : "Sign in to tag your links and filter by tag on My Links."}
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           )}
 

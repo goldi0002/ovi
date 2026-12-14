@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { ApiError, MAX_CLICK_LIMIT, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, type Link, type OviApi, type UpdateLinkInput } from "../api";
 import { isoToLocalInput, localInputToIso, parseClickLimit, usesLeftText } from "../format";
+import { sameTags } from "../tags";
 import { button, errorBox, field, fieldError, hint, input } from "../ui";
 import { useToast } from "./ui/Toast";
 import { Dialog } from "./ui/Dialog";
 import { Spinner } from "./ui/primitives";
+import { TagInput } from "./TagInput";
 
 interface Props {
   api: OviApi;
@@ -14,7 +16,10 @@ interface Props {
   onUnauthorized: () => void;
 }
 
-/** Changes where a link goes, when it expires, how many times it can be used and its password. The short code, clicks and stats stay the same. */
+/**
+ * Changes where a link goes, when it expires, how many times it can be used, its password and its tags. The short
+ * code, clicks and stats stay the same.
+ */
 export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: Props) {
   const originalExpiry = isoToLocalInput(link.expiresAt);
   const [url, setUrl] = useState(link.url);
@@ -24,6 +29,9 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
   /** A new password to set; empty keeps the current one (or none). */
   const [password, setPassword] = useState("");
   const [removePassword, setRemovePassword] = useState(false);
+  const originalTags = link.tags ?? [];
+  const [tags, setTags] = useState<string[]>(originalTags);
+  const [tagDraftPending, setTagDraftPending] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -44,11 +52,17 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
     }
     if (password) input.password = password;
     else if (removePassword && link.hasPassword) input.clearPassword = true;
+    if (!sameTags(tags, originalTags)) input.tags = tags;
     return input;
   }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    // Text left in the tag field that can't be a tag: keep the dialog open so it can be fixed, rather than drop it.
+    if (tagDraftPending) {
+      document.getElementById("edit-tags")?.focus();
+      return;
+    }
     const input = changes();
     if (Object.keys(input).length === 0) return onClose();
     setSaving(true);
@@ -59,7 +73,11 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
       notify(`Saved /${link.code}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return onUnauthorized();
-      if (err instanceof ApiError && (err.fieldErrors.url || err.fieldErrors.expiresAt || err.fieldErrors.maxClicks || err.fieldErrors.password)) setFieldErrors(err.fieldErrors);
+      if (
+        err instanceof ApiError &&
+        (err.fieldErrors.url || err.fieldErrors.expiresAt || err.fieldErrors.maxClicks || err.fieldErrors.password || err.fieldErrors.tags)
+      )
+        setFieldErrors(err.fieldErrors);
       else setError(err instanceof ApiError ? err.message : "Couldn't save the link. Try again.");
       setSaving(false);
     }
@@ -75,6 +93,7 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
     : link.hasPassword
       ? "This link has a password. Type a new one to change it, or leave empty to keep it."
       : `Optional. Visitors must enter it before they are sent on. ${MIN_PASSWORD_LENGTH}–${MAX_PASSWORD_LENGTH} characters.`;
+  const tagsError = fieldErrors.tags?.[0];
 
   return (
     <Dialog title={`Edit /${link.code}`} description="The short link and its clicks stay the same." onClose={onClose}>
@@ -208,6 +227,16 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
               </span>
             )}
           </div>
+
+          {/* The admin API key has no account, so it can't tag links. */}
+          {!api.isAdmin && (
+            <div className={field}>
+              <label htmlFor="edit-tags">
+                Tags <span className="font-normal text-muted">(optional)</span>
+              </label>
+              <TagInput id="edit-tags" tags={tags} onChange={setTags} error={tagsError} onPendingChange={setTagDraftPending} />
+            </div>
+          )}
 
           {error && (
             <p className={errorBox} role="alert">

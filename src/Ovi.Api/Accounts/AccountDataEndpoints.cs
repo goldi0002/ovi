@@ -78,6 +78,7 @@ public static class AccountDataEndpoints
                 .SetProperty(l => l.PasswordHash, (string?)null)
                 .SetProperty(l => l.Clicks, 0)
                 .SetProperty(l => l.LastClickedAt, (DateTime?)null)
+                .SetProperty(l => l.Tags, Array.Empty<string>())
                 .SetProperty(l => l.DeletedAt, l => l.DeletedAt ?? now)
                 .SetProperty(l => l.OwnerId, (int?)null));
             var removed = await db.Users.Where(u => u.Id == id).ExecuteDeleteAsync(); // API keys go with it
@@ -175,6 +176,9 @@ public static class AccountDataEndpoints
             w.WriteNumber("uses", l.Uses);
             WriteDate(w, "lastClickedAt", l.LastClickedAt);
             WriteDate(w, "deletedAt", l.DeletedAt);
+            w.WriteStartArray("tags");
+            foreach (var t in l.Tags) w.WriteStringValue(t);
+            w.WriteEndArray();
             w.WriteEndObject();
             if (w.BytesPending > 16 * 1024) await w.FlushAsync(ct);
         }

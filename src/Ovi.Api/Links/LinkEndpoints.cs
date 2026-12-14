@@ -57,7 +57,7 @@ public static class LinkEndpoints
         api.MapGet("/{code}", async (string code, HttpContext http, AppDbContext db, ShortUrlBuilder urls) =>
             Caller.From(http) is not { SignedIn: true } caller ? SignInRequired()
             : await db.Links.AsNoTracking().VisibleTo(caller).FirstOrDefaultAsync(l => l.Code == code) is { } link
-                ? Results.Ok(LinkResponse.From(link, urls))
+                ? Results.Ok(LinkResponse.From(link, urls, caller.AccountId))
                 : Results.NotFound())
             .RequireRateLimiting(RateLimits.Read)
             .Produces<LinkResponse>()
@@ -68,6 +68,16 @@ public static class LinkEndpoints
             .Produces<LinkStatsResponse>()
             .ProducesValidationProblem()
             .Produces(StatusCodes.Status404NotFound);
+
+        // The caller's own tags with how many links carry each, for the filter on My Links. Tags are private to the
+        // link's owner, so this never lists anyone else's (the admin API key, with no account, gets none).
+        app.MapGet("/api/tags", ListTags)
+            .WithTags("Links")
+            .WithMetadata(new AcceptsApiKey())
+            .AddEndpointFilter<CallerFilter>()
+            .RequireRateLimiting(RateLimits.Read)
+            .Produces<List<TagCount>>()
+            .Produces(StatusCodes.Status401Unauthorized);
 
         api.MapPatch("/{code}", UpdateLink)
             .RequireCreateBudget()
@@ -274,8 +284,9 @@ public static class LinkEndpoints
     /// <param name="q">Optional search: links whose code or destination contains this, ignoring case (max 100 characters).</param>
     /// <param name="status">"all" (the default), "active" (not expired or used up) or "expired" (expired or used up).</param>
     /// <param name="sort">"newest" (the default), "clicks" (most clicked first) or "expiring" (soonest to expire first, then links that never expire, then expired and used-up ones). Ties fall back to newest.</param>
+    /// <param name="tag">Optional: only the caller's own links that carry this tag (matched after trimming and lowercasing).</param>
     private static async Task<IResult> ListLinks(HttpContext http, AppDbContext db, ShortUrlBuilder urls, TimeProvider time,
-        int page = 1, int pageSize = 50, string? q = null, string? status = null, string? sort = null)
+        int page = 1, int pageSize = 50, string? q = null, string? status = null, string? sort = null, string? tag = null)
     {
         if (Caller.From(http) is not { SignedIn: true } caller) return SignInRequired();
 
@@ -302,9 +313,19 @@ public static class LinkEndpoints
         };
         if (order is null)
             errors["sort"] = ["sort must be newest, clicks or expiring."];
+        string? tagFilter = null;
+        if (!string.IsNullOrWhiteSpace(tag) && (tagFilter = LinkRules.NormalizeTag(tag)) is null)
+            errors["tag"] = [$"tag must be 1-{LinkRules.MaxTagLength} characters of {LinkRules.TagCharacters}."];
         if (errors.Count > 0) return Results.ValidationProblem(errors);
 
         var visible = db.Links.AsNoTracking().VisibleTo(caller);
+        // Tags are private to the link's owner, so the filter only ever matches the caller's own links, even for the
+        // admin (who otherwise sees every link). Contains on a text[] column becomes Tags @> ARRAY[tag], which the GIN index serves.
+        if (tagFilter is not null)
+        {
+            var me = caller.AccountId;
+            visible = visible.Where(l => l.OwnerId != null && l.OwnerId == me && l.Tags.Contains(tagFilter));
+        }
         if (Search.ContainsPattern(q) is { } pattern)
             visible = visible.Where(l => EF.Functions.ILike(l.Code, pattern, "\\") || EF.Functions.ILike(l.Url, pattern, "\\"));
         var now = time.GetUtcNow().UtcDateTime;
@@ -332,7 +353,23 @@ public static class LinkEndpoints
             .Skip((page - 1) * pageSize).Take(pageSize)
             .ToListAsync();
 
-        return Results.Ok(new PagedResponse<LinkResponse>(links.Select(l => LinkResponse.From(l, urls)).ToList(), page, pageSize, total));
+        return Results.Ok(new PagedResponse<LinkResponse>(links.Select(l => LinkResponse.From(l, urls, caller.AccountId)).ToList(), page, pageSize, total));
+    }
+
+    private static async Task<IResult> ListTags(HttpContext http, AppDbContext db)
+    {
+        if (Caller.From(http) is not { SignedIn: true } caller) return SignInRequired();
+        if (caller.AccountId is not { } me) return Results.Ok(new List<TagCount>());
+        // EF can't group the elements of an array column, so unnest them in SQL. Deleted links are skipped by hand: the
+        // query filter doesn't apply to raw SQL. The OwnerId index narrows the rows to this account's links first.
+        var tags = await db.Database.SqlQuery<TagCount>($"""
+            SELECT t AS "Name", count(*)::int AS "Links"
+            FROM "Links" AS l, unnest(l."Tags") AS t
+            WHERE l."OwnerId" = {me} AND l."DeletedAt" IS NULL
+            GROUP BY t
+            ORDER BY t COLLATE "C"
+            """).ToListAsync();
+        return Results.Ok(tags);
     }
 
     private static async Task<IResult> CreateLink(
@@ -369,6 +406,16 @@ public static class LinkEndpoints
         if (request.Password is not null && LinkRules.PasswordProblem(request.Password, anonymous) is { } passwordProblem)
             errors["password"] = [passwordProblem];
 
+        string[] tags = [];
+        if (request.Tags is { Count: > 0 })
+        {
+            // Tags belong to an account: anonymous links and the admin API key's ownerless links have none.
+            if (caller.AccountId is null)
+                errors["tags"] = ["Sign in to tag your links."];
+            else if (LinkRules.TagsProblem(request.Tags, out tags) is { } tagsProblem)
+                errors["tags"] = [tagsProblem];
+        }
+
         if (errors.Count > 0) return Results.ValidationProblem(errors);
 
         // After local validation and after the create budget (the route's filter), so this is no free lookup service.
@@ -391,6 +438,7 @@ public static class LinkEndpoints
         link.MaxClicks = request.MaxClicks;
         // Hashed only now, after every other check, since PBKDF2 is deliberately slow.
         if (request.Password is not null) link.PasswordHash = LinkPasswords.Hash(request.Password);
+        link.Tags = tags;
         db.Links.Add(link);
         try
         {
@@ -402,7 +450,7 @@ public static class LinkEndpoints
             return Taken(code);
         }
 
-        return Results.Created($"/api/links/{code}", LinkResponse.From(link, urls));
+        return Results.Created($"/api/links/{code}", LinkResponse.From(link, urls, caller.AccountId));
     }
 
     /// <summary>
@@ -513,7 +561,7 @@ public static class LinkEndpoints
             return NoCodes();
         }
 
-        return Results.Json(new BulkCreateLinksResponse(links.Select(l => LinkResponse.From(l, urls)).ToList()),
+        return Results.Json(new BulkCreateLinksResponse(links.Select(l => LinkResponse.From(l, urls, caller.AccountId)).ToList()),
             statusCode: StatusCodes.Status201Created);
     }
 
@@ -566,8 +614,9 @@ public static class LinkEndpoints
     private enum LinkSort { Newest, Clicks, Expiring }
 
     /// <summary>
-    /// Changes where a link goes, when it expires, how many times it can be used and its password. The code, clicks and stats stay. Who may do it follows the same rule
-    /// as delete: the owner or the admin; anyone else gets 404.
+    /// Changes where a link goes, when it expires, how many times it can be used, its password and its tags. The code,
+    /// clicks and stats stay. Who may do it follows the same rule as delete: the owner or the admin; anyone else gets
+    /// 404. Only the owner may change the tags.
     /// </summary>
     private static async Task<IResult> UpdateLink(
         string code, UpdateLinkRequest? request, HttpContext http, AppDbContext db, ShortUrlBuilder urls, TimeProvider time,
@@ -576,10 +625,10 @@ public static class LinkEndpoints
         if (Caller.From(http) is not { SignedIn: true } caller) return SignInRequired();
         if (request is null || (request.Url is null && request.ExpiresAt is null && !request.ClearExpiry
                                 && request.MaxClicks is null && !request.ClearMaxClicks
-                                && request.Password is null && !request.ClearPassword))
+                                && request.Password is null && !request.ClearPassword && request.Tags is null))
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["body"] = ["Send a JSON body with a url, an expiresAt, clearExpiry: true, a maxClicks, clearMaxClicks: true, a password or clearPassword: true."]
+                ["body"] = ["Send a JSON body with a url, an expiresAt, clearExpiry: true, a maxClicks, clearMaxClicks: true, a password, clearPassword: true, or tags."]
             });
 
         var link = await db.Links.VisibleTo(caller).FirstOrDefaultAsync(l => l.Code == code);
@@ -609,6 +658,18 @@ public static class LinkEndpoints
         else if (request.Password is not null && LinkRules.PasswordProblem(request.Password, link.Anonymous) is { } passwordProblem)
             errors["password"] = [passwordProblem];
 
+        string[]? tags = null;
+        if (request.Tags is not null)
+        {
+            // The admin can fix any link's destination or expiry, but tags are the owner's own labels.
+            if (link.OwnerId is null || link.OwnerId != caller.AccountId)
+                errors["tags"] = ["Only the link's owner can change its tags."];
+            else if (LinkRules.TagsProblem(request.Tags, out var normalized) is { } tagsProblem)
+                errors["tags"] = [tagsProblem];
+            else
+                tags = normalized;
+        }
+
         if (errors.Count > 0) return Results.ValidationProblem(errors);
 
         // Only a changed destination is looked up, after the route's create budget has been taken.
@@ -631,11 +692,12 @@ public static class LinkEndpoints
         else if (request.MaxClicks is not null) link.MaxClicks = request.MaxClicks;
         if (request.ClearPassword) link.PasswordHash = null;
         else if (request.Password is not null) link.PasswordHash = LinkPasswords.Hash(request.Password);
+        if (tags is not null && !tags.SequenceEqual(link.Tags)) link.Tags = tags;
         // Only the changed columns are written, so clicks (and uses) counted meanwhile aren't lost.
         await db.SaveChangesAsync();
         cache.Remove(code);
 
-        return Results.Ok(LinkResponse.From(link, urls));
+        return Results.Ok(LinkResponse.From(link, urls, caller.AccountId));
     }
 
     private static IResult Taken(string code) =>

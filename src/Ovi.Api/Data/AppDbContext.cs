@@ -37,6 +37,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         link.HasOne<User>().WithMany().HasForeignKey(l => l.OwnerId).OnDelete(DeleteBehavior.SetNull);
         // The Links page lists one owner's links, newest first.
         link.HasIndex(l => new { l.OwnerId, l.CreatedAt });
+        // Tags live on the row as text[]: they are always read with the link, and a GIN index answers "links with this
+        // tag" (Tags @> ARRAY[tag]) without a join table. The check backs up LinkRules.MaxTags in the database.
+        link.HasIndex(l => l.Tags).HasMethod("gin");
+        link.ToTable(t => t.HasCheckConstraint("CK_Links_Tags_Count", $"cardinality(\"Tags\") <= {Ovi.Api.Links.LinkRules.MaxTags}"));
 
         var user = modelBuilder.Entity<User>();
         user.HasIndex(u => new { u.Provider, u.ProviderKey }).IsUnique();

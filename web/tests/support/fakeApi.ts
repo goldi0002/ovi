@@ -15,6 +15,7 @@ export function link(overrides: Partial<Link> = {}): Link {
     maxClicks: null,
     usesLeft: null,
     hasPassword: false,
+    tags: [],
     ...overrides,
   };
 }
@@ -348,9 +349,11 @@ export function fakeApi({
       const size = Number(url.searchParams.get("pageSize") ?? 50);
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
       const status = url.searchParams.get("status") ?? "all";
+      const tag = (url.searchParams.get("tag") ?? "").trim().toLowerCase();
       const expired = (l: Link) => isExpired(l);
       const matches = store
         .filter((l) => !q || l.code.toLowerCase().includes(q) || l.url.toLowerCase().includes(q))
+        .filter((l) => !tag || l.tags.includes(tag))
         .filter((l) => status === "all" || (status === "expired") === expired(l));
       // Same orders as the API: "expiring" is will-expire (soonest first), then never, then already expired.
       const sort = url.searchParams.get("sort") ?? "newest";
@@ -361,6 +364,11 @@ export function fakeApi({
           (a, b) => expiryGroup(a) - expiryGroup(b) || new Date(a.expiresAt ?? 0).getTime() - new Date(b.expiresAt ?? 0).getTime(),
         );
       return json(200, { items: matches.slice((page - 1) * size, page * size), page, pageSize: size, total: matches.length });
+    }
+    if (method === "GET" && url.pathname === "/api/tags") {
+      const counts = new Map<string, number>();
+      for (const l of store) for (const t of l.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+      return json(200, [...counts].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, links]) => ({ name, links })));
     }
     const patch = url.pathname.match(/^\/api\/links\/([^/]+)$/);
     if (method === "PATCH" && patch) {
@@ -374,6 +382,7 @@ export function fakeApi({
         clearMaxClicks?: boolean;
         password?: string;
         clearPassword?: boolean;
+        tags?: string[];
       };
       const errors: Record<string, string[]> = {};
       if (body.url !== undefined && !/^https?:\/\/\S+$/.test(body.url))
@@ -393,6 +402,7 @@ export function fakeApi({
       }
       if (body.clearExpiry) existing.expiresAt = null;
       else if (body.expiresAt !== undefined) existing.expiresAt = body.expiresAt;
+      if (body.tags !== undefined) existing.tags = [...body.tags];
       if (body.clearPassword) existing.hasPassword = false;
       else if (body.password !== undefined) existing.hasPassword = true;
       return json(200, existing);
@@ -404,6 +414,7 @@ export function fakeApi({
         expiresAt?: string;
         maxClicks?: number;
         password?: string;
+        tags?: string[];
       };
       if (!/^https?:\/\//.test(body.url))
         return json(400, { title: "Validation failed", errors: { url: ["Url must be an absolute http or https URL."] } });
@@ -418,6 +429,7 @@ export function fakeApi({
         maxClicks: body.maxClicks ?? null,
         usesLeft: body.maxClicks ?? null,
         hasPassword: body.password !== undefined,
+        tags: body.tags ?? [],
       });
       store.unshift(created);
       return json(201, created);

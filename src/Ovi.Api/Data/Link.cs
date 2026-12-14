@@ -39,6 +39,12 @@ public class Link
     /// </summary>
     public int Uses { get; set; }
 
+    /// <summary>
+    /// The owner's labels for the link, normalised by <see cref="Ovi.Api.Links.LinkRules.TagsProblem"/>: lowercase,
+    /// unique and sorted. Stored as a Postgres <c>text[]</c> with a GIN index; empty when the link has none.
+    /// </summary>
+    public string[] Tags { get; set; } = [];
+
     public bool IsExpired(DateTime utcNow) => ExpiresAt is { } e && e <= utcNow;
 
     /// <summary>The link has a click limit and every use has been made.</summary>

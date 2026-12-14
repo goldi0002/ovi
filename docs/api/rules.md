@@ -12,7 +12,17 @@
 - `expiresAt` must be in the future and at most 10 years away. Anonymous links expire after 30 days by default, and can't be set to last longer.
 - `maxClicks` is a whole number from 1 to 1,000,000, and only for signed-in users, personal keys and the admin, like a custom code. See [Click-limited links](#click-limited-links).
 - Request bodies over 64 KB are refused.
+- Tags: see [Tags](#tags) below.
 - Hosts are compared in one normal form (punycode, lowercase, no trailing dot), so `Evil.COM.` matches a block on `evil.com`. The blocklist also applies when a link is visited: links made before a site was blocked return 410. A link or link-in-bio entry is only ever redirected to an `http` or `https` address: if a stored URL is anything else (which the API never stores, but a row changed in the database directly could hold), the visit returns 410 like a disabled link, and so does its QR code.
+
+## Tags
+
+Signed-in users can label their own links with tags and filter **My Links** by one.
+
+- A link has at most 10 tags. Each is 1 to 32 characters of letters `a`-`z`, digits, `-` or `_`, with no spaces. Other characters (accented or non-Latin letters, emoji, commas) are refused with 400 under `tags`, so two tags that look alike are always the same tag.
+- Tags are trimmed and lowercased, repeats are dropped, and they are stored sorted: `[" Work", "launch", "WORK"]` is stored as `["launch", "work"]`. The limit of 10 counts tags after that.
+- Tags belong to the link's owner. Only callers with an account (a browser session or a personal API key) can set them; links made anonymously or with the admin API key have none. Other people, including the admin, never see them: the API returns `"tags": []` on links that aren't yours, `GET /api/tags` lists only your own, and `?tag=` only matches your own links.
+- They are included in the [data export](account-data.md) and in the **Export CSV** of My Links.
 
 ## Password-protected links
 

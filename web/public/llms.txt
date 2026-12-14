@@ -36,11 +36,12 @@ Ovi runs on one address: the same site serves the app and the short links, so th
 
 Send a personal API key in the `X-Api-Key` header (a signed-in user makes up to five on the profile page; they look like `ovi_…`, are shown once and can be revoked). A key acts as its owner for their own links only, and can't make keys or use admin routes. Signing out does not revoke keys; revoking one does, at once. The server's admin API key, set by whoever runs it, works for every link.
 
-- `POST /api/links` with `{"url": "https://example.com"}` creates a link. Optional: `customCode`, `expiresAt`, `maxClicks` (1 to 1,000,000; signed-in users and keys only), and `password` (signed-in only, 6 to 128 characters: visitors must enter it before they are redirected; responses only say `hasPassword`).
+- `POST /api/links` with `{"url": "https://example.com"}` creates a link. Optional: `customCode`, `expiresAt`, `maxClicks` (1 to 1,000,000; signed-in users and keys only), `password` (signed-in only, 6 to 128 characters: visitors must enter it before they are redirected; responses only say `hasPassword`), and `tags` (up to 10 labels of `a`-`z`, digits, `-` or `_`, 1 to 32 characters each; signed-in users and personal keys only).
 - `POST /api/links/bulk` with `{"urls": ["https://example.com/a", "https://example.com/b"]}` creates 1 to 25 links with random codes, all or nothing, and returns `{"items": [...]}` in input order. Optional: `expiresAt` for every link, or send `items` (`{"url", "customCode", "expiresAt"}` each) instead of `urls` for a custom code and expiry per link. Signed-in users and the API key only. Each URL counts as one link against the create rate limit.
-- `GET /api/links?page=1&pageSize=20` lists the caller's links. Optional: `q` (search), `status` (`all`, `active`, `expired`) and `sort` (`newest`, `clicks`, `expiring`).
+- `GET /api/links?page=1&pageSize=20` lists the caller's links. Optional: `q` (search), `status` (`all`, `active`, `expired`), `sort` (`newest`, `clicks`, `expiring`) and `tag` (only your links with that tag).
+- `GET /api/tags` lists the caller's tags with how many links carry each. Tags are private to the link's owner.
 - `GET /api/links/{code}/stats?days=30` returns the click stats for one link; `days` is 1 to 365. The analytics page can export the numbers as CSV.
-- `PATCH /api/links/{code}` changes `url`, `expiresAt` (or `clearExpiry: true`), `maxClicks` (or `clearMaxClicks: true`) or `password` (or `clearPassword: true`).
+- `PATCH /api/links/{code}` changes `url`, `expiresAt` (or `clearExpiry: true`), `maxClicks` (or `clearMaxClicks: true`) `password` (or `clearPassword: true`) or `tags` (replaces them; `[]` removes them).
 - `DELETE /api/links/{code}` deletes a link.
 - `GET`, `POST` and `DELETE /api/keys` list, make and revoke personal API keys. Browser session only: a key can't manage keys.
 - `GET /api/bio`, `PUT /api/bio` and `DELETE /api/bio` manage the signed-in user's link-in-bio page (one page of up to 20 links at `/b/{handle}`; each link's clicks are counted). Browser session only. Visitors read it with `GET /api/bio/{handle}`.

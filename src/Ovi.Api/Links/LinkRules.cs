@@ -167,6 +167,47 @@ public static class LinkRules
         return null;
     }
 
+    /// <summary>The most tags one link may have.</summary>
+    public const int MaxTags = 10;
+
+    /// <summary>The longest a tag may be, in characters.</summary>
+    public const int MaxTagLength = 32;
+
+    /// <summary>What a tag may contain, once trimmed and lowercased.</summary>
+    public const string TagCharacters = "letters a-z (any case, stored lowercase), digits, '-' and '_'";
+
+    /// <summary>
+    /// A tag as it is stored and compared: trimmed and lowercased. Returns null when it is empty, too long or has other
+    /// characters than <see cref="TagCharacters"/> (so no spaces, commas or lookalike letters).
+    /// </summary>
+    public static string? NormalizeTag(string? tag)
+    {
+        var t = tag?.Trim();
+        if (string.IsNullOrEmpty(t) || t.Length > MaxTagLength) return null;
+        // Checked before lowercasing: ToLowerInvariant turns some non-ASCII letters (the Kelvin sign) into ASCII ones.
+        return t.All(c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '-' or '_') ? t.ToLowerInvariant() : null;
+    }
+
+    /// <summary>
+    /// Checks the tags typed for a link. Each is trimmed and lowercased, repeats are dropped, and the rest are sorted.
+    /// Returns why they can't be used, or null with <paramref name="normalized"/> set to what to store.
+    /// </summary>
+    public static string? TagsProblem(IEnumerable<string?> tags, out string[] normalized)
+    {
+        normalized = [];
+        var unique = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var tag in tags)
+        {
+            if (NormalizeTag(tag) is not { } t)
+                return $"Each tag must be 1-{MaxTagLength} characters of {TagCharacters}.";
+            // Stop as soon as there are too many, so a body full of tags isn't worked through to the end.
+            if (unique.Add(t) && unique.Count > MaxTags)
+                return $"A link can have at most {MaxTags} tags.";
+        }
+        normalized = [.. unique];
+        return null;
+    }
+
     /// <summary>
     /// True when a URL contains control characters or bidi overrides. Browsers strip the control characters (so a stored
     /// URL can point somewhere other than it looks) and Kestrel refuses to send a header containing them.
