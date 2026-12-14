@@ -6,7 +6,8 @@ namespace Ovi.Api.Links;
 /// <param name="Url">Absolute http or https URL to redirect to (max 2048 characters).</param>
 /// <param name="CustomCode">Optional short code; one is generated if omitted.</param>
 /// <param name="ExpiresAt">Optional time (with offset, e.g. 2030-01-01T00:00:00Z) after which the link stops redirecting.</param>
-public record CreateLinkRequest(string Url, string? CustomCode = null, DateTimeOffset? ExpiresAt = null);
+/// <param name="MaxClicks">Optional limit, 1 to 1,000,000, on how many times the link can be followed (1 for a one-time link); signed-in callers only.</param>
+public record CreateLinkRequest(string Url, string? CustomCode = null, DateTimeOffset? ExpiresAt = null, int? MaxClicks = null);
 
 /// <summary>Shortens many URLs at once, all or nothing. Each gets a random code.</summary>
 /// <param name="Urls">1 to 25 absolute http or https URLs, each checked like a new link's. Repeats each get their own link.</param>
@@ -28,8 +29,13 @@ public record BulkCreateLinksResponse(IReadOnlyList<LinkResponse> Items);
 /// <param name="Url">New absolute http or https URL to redirect to, checked like a new link's.</param>
 /// <param name="ExpiresAt">New expiry time (with offset). Must be in the future.</param>
 /// <param name="ClearExpiry">True to remove the expiry so the link never expires; can't be combined with ExpiresAt.</param>
-public record UpdateLinkRequest(string? Url = null, DateTimeOffset? ExpiresAt = null, bool ClearExpiry = false);
+/// <param name="MaxClicks">New click limit, 1 to 1,000,000. Uses already made still count against it.</param>
+/// <param name="ClearMaxClicks">True to remove the click limit (and reset its use count); can't be combined with MaxClicks.</param>
+public record UpdateLinkRequest(
+    string? Url = null, DateTimeOffset? ExpiresAt = null, bool ClearExpiry = false, int? MaxClicks = null, bool ClearMaxClicks = false);
 
+/// <param name="MaxClicks">The click limit, or null when the link has none.</param>
+/// <param name="UsesLeft">How many more times the link can be followed (0 once used up), or null when it has no limit.</param>
 public record LinkResponse(
     string Code,
     string ShortUrl,
@@ -38,12 +44,15 @@ public record LinkResponse(
     int Clicks,
     DateTime CreatedAt,
     DateTime? LastClickedAt,
-    DateTime? ExpiresAt)
+    DateTime? ExpiresAt,
+    int? MaxClicks = null,
+    int? UsesLeft = null)
 {
     public static LinkResponse From(Link link, ShortUrlBuilder urls)
     {
         var shortUrl = urls.For(link.Code);
-        return new(link.Code, shortUrl, $"{shortUrl}/qr", link.Url, link.Clicks, link.CreatedAt, link.LastClickedAt, link.ExpiresAt);
+        return new(link.Code, shortUrl, $"{shortUrl}/qr", link.Url, link.Clicks, link.CreatedAt, link.LastClickedAt, link.ExpiresAt,
+            link.MaxClicks, link.UsesLeft);
     }
 }
 

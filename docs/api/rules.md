@@ -10,6 +10,7 @@
 - When `SafeBrowsing:ApiKey` is set, a URL that Google Safe Browsing flags as unsafe is refused with 400 under `url` (see [Abuse protection](../abuse-protection.md)).
 - A custom code is 3 to 32 characters of letters, digits, `-` or `_`, and only for signed-in users and the admin. It can't be a reserved word (`api`, `auth`, `swagger`, `openapi`, `health`, `qr`, `assets`, `links`, `admin`, `report`, `profile`, `privacy`, `terms`, `qr-code-generator`, `self-host`, `utm-link-builder`, `bitly-alternative`, `url-shortener-api`). Each page of the web app is reserved, so a short link can never hide one.
 - `expiresAt` must be in the future and at most 10 years away. Anonymous links expire after 30 days by default, and can't be set to last longer.
+- `maxClicks` is a whole number from 1 to 1,000,000, and only for signed-in users, personal keys and the admin, like a custom code. See [Click-limited links](#click-limited-links).
 - Request bodies over 64 KB are refused.
 - Hosts are compared in one normal form (punycode, lowercase, no trailing dot), so `Evil.COM.` matches a block on `evil.com`. The blocklist also applies when a link is visited: links made before a site was blocked return 410. A link or link-in-bio entry is only ever redirected to an `http` or `https` address: if a stored URL is anything else (which the API never stores, but a row changed in the database directly could hold), the visit returns 410 like a disabled link, and so does its QR code.
 
@@ -22,6 +23,19 @@
 - A failed click write never stops the redirect.
 - Rate limits group IPv6 clients by their /64, so rotating addresses doesn't get around them.
 - A deleted link's code stays reserved, so an old short URL or printed QR code can never start pointing somewhere else.
+
+## Click-limited links
+
+A link made or edited with `maxClicks` stops working after that many uses; `maxClicks: 1` is a one-time link. Once used up it behaves like an expired link: `/{code}` and `/{code}/qr` return 410 ("This link has reached its click limit."), a browser gets the same "expired" page, and the Links page lists it under **Expired** with a **Used up** badge.
+
+- **What uses one.** Every redirect to a person, whether or not the click is recorded in the stats. A visitor opening it twice within 30 seconds uses two (the stats count one), and so do visits past the click-recording caps, because each redirect reveals the destination.
+- **Bots and link previews.** A request whose User-Agent looks like a bot (the same test that keeps bots out of the stats: Slack, iMessage, WhatsApp (a User-Agent starting `WhatsApp/`; WhatsApp's in-app browser is not a bot), Facebook, Discord and Telegram previews, search crawlers, `curl`, `wget`, Python and similar) gets 403 and uses nothing, and is never shown the destination. If previews were redirected, pasting a one-time link into a chat would use it up before the recipient clicked; if they were redirected without using one, anyone could skip the limit by sending a bot's User-Agent. The cost is that a script with such a User-Agent can't open a click-limited link; give it a link without a limit. Links without a limit still redirect bots as before. Browser prefetches and prerenders (a `Sec-Purpose` or `Purpose` header saying `prefetch`) are refused the same way and use nothing; the browser loads the link for real when the person opens it.
+- **Email.** Email security scanners (Microsoft Defender Safe Links, Proofpoint, Mimecast and others) open every link in a message, with an ordinary browser User-Agent, before the recipient sees it. They can't be told apart from a person, so they use a click, and a one-time link sent by email can be used up before the recipient opens it. For email, set a limit of 2 or 3, or send a one-time link by chat instead.
+- **No caching.** The redirect from a click-limited link is sent with `Cache-Control: no-store`, so no browser or proxy cache can replay it without a use.
+- **No double use.** A use is taken with one conditional database update (`Uses = Uses + 1 WHERE Uses < MaxClicks`), so concurrent visits, on one server or several, never get more redirects than the limit. The check always reads the database, never the [redirect cache](../configuration.md), and fails closed: if the database can't be reached the visitor gets 503 and normally nothing is used, instead of the cached redirect that other links fall back to.
+- **QR codes and previews of the link itself.** Fetching `/{code}/qr` never uses one; it returns 410 once the link is used up. A link-in-bio entry is not a short link, so it has no click limit.
+- **Editing.** A new `maxClicks` keeps the uses already made: raise it to allow more, or lower it to the number already made to stop the link at once. `clearMaxClicks: true` removes the limit and resets the count, so a limit added later counts from zero. Links without a limit don't count uses. The use count is separate from the click stats, so the 30-second dedupe and the recording caps never give a use back.
+- **Expiry.** A link can have both an expiry and a click limit; it stops at whichever comes first.
 
 ## Rate limits
 

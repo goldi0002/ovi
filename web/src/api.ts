@@ -7,6 +7,10 @@ export interface Link {
   createdAt: string;
   lastClickedAt: string | null;
   expiresAt: string | null;
+  /** How many times the link can be followed, or null for no limit (1 is a one-time link). */
+  maxClicks: number | null;
+  /** Uses left before the link stops working (0 once used up), or null when it has no limit. */
+  usesLeft: number | null;
 }
 
 export interface Page<T> {
@@ -213,6 +217,8 @@ export interface CreateLinkInput {
   url: string;
   customCode?: string;
   expiresAt?: string;
+  /** 1 to 1,000,000; signed-in users only. */
+  maxClicks?: number;
 }
 
 /** POST /api/links/bulk: many links with random codes, all or nothing (signed-in users and the API key only). */
@@ -236,6 +242,10 @@ export interface UpdateLinkInput {
   expiresAt?: string;
   /** Remove the expiry so the link never expires (can't be sent together with expiresAt). */
   clearExpiry?: boolean;
+  /** A new click limit, 1 to 1,000,000; uses already made still count. */
+  maxClicks?: number;
+  /** Remove the click limit (and reset its count); can't be sent together with maxClicks. */
+  clearMaxClicks?: boolean;
 }
 
 /** Which links to list: every one, those still working, or those past their expiry. */
@@ -452,6 +462,15 @@ export function loginUrl(provider: Provider, returnTo: string): string {
   return `/auth/login/${provider}?returnUrl=${encodeURIComponent(returnTo)}`;
 }
 
+/** The largest click limit the server accepts. Keep in step with LinkRules.MaxClickLimit. */
+export const MAX_CLICK_LIMIT = 1_000_000;
+
+/** The link has a click limit and every use has been made. */
+export function isUsedUp(link: Link): boolean {
+  return link.usesLeft === 0;
+}
+
+/** The link no longer works because its expiry has passed or its uses are all gone (the server treats both alike). */
 export function isExpired(link: Link, now = new Date()): boolean {
-  return link.expiresAt !== null && new Date(link.expiresAt) <= now;
+  return (link.expiresAt !== null && new Date(link.expiresAt) <= now) || isUsedUp(link);
 }

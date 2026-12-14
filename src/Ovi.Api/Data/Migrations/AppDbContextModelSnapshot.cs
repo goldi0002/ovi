@@ -255,6 +255,9 @@ namespace Ovi.Api.Data.Migrations
                     b.Property<DateTime?>("LastClickedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("MaxClicks")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("OwnerId")
                         .HasColumnType("integer");
 
@@ -262,6 +265,9 @@ namespace Ovi.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)");
+
+                    b.Property<int>("Uses")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
