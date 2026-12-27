@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "@/App";
+import { formatDay } from "@/format";
 import { fakeApi, link } from "./support/fakeApi";
 
 const ada = { name: "Ada Lovelace", email: "ada@example.com", provider: "google" as const, isAdmin: false };
@@ -216,9 +217,10 @@ describe("App", () => {
     const chart = await screen.findByRole("img", { name: /clicks between/ });
     chart.focus();
     await user.keyboard("{End}");
-    expect(screen.getByText(/on .*Nov 16/)).toHaveTextContent("3 clicks on");
+    // formatDay follows the system locale ("Nov 16" or "16 Nov"), so build the expected text with it.
+    expect(screen.getByText(`on ${formatDay("2026-11-16", true)}`, { exact: false })).toHaveTextContent("3 clicks on");
     await user.keyboard("{ArrowLeft}");
-    expect(screen.getByText(/on .*Nov 15/)).toHaveTextContent("1 click on");
+    expect(screen.getByText(`on ${formatDay("2026-11-15", true)}`, { exact: false })).toHaveTextContent("1 click on");
   });
 
   it("marks expired links", async () => {
