@@ -147,8 +147,9 @@ describe("Profile page", () => {
     it("stops offering new keys at five", async () => {
       fakeApi({ user: ada, apiKeys: [1, 2, 3, 4, 5].map((id) => key({ id, name: `k${id}` })) });
       await openProfile();
-      expect(await screen.findByRole("button", { name: "Create key" })).toBeDisabled();
-      expect(screen.getByText(/the most an account can have/)).toBeInTheDocument();
+      // The button is also disabled while the keys load, so wait for the message first.
+      expect(await screen.findByText(/the most an account can have/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Create key" })).toBeDisabled();
     });
   });
   describe("Your data", () => {
