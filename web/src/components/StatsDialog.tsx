@@ -7,10 +7,10 @@ import { button, card, errorBox, focusRing } from "../ui";
 import { Dialog } from "./ui/Dialog";
 import { SegmentedControl, Skeleton } from "./ui/primitives";
 
-const tile = "min-w-0 rounded-xl bg-subtle/70 px-4 py-3.5";
+const tile = "min-w-0 rounded-xl bg-subtle/60 px-4 py-4 sm:px-5";
 const tileLabel = "text-[0.8125rem] font-medium text-muted";
-const tileValue = "mt-1.5 text-2xl leading-tight font-semibold tracking-[-0.02em] tabular-nums";
-const subheading = "text-sm font-semibold";
+const tileValue = "mt-1.5 text-[1.75rem] leading-tight font-bold tracking-[-0.03em] font-stretch-[112%]";
+const subheading = "text-[0.9375rem] font-bold tracking-[-0.01em]";
 
 const RANGE_OPTIONS = RANGES.map((r) => ({ value: r as number, label: `Last ${r} days` }));
 const numbers = new Intl.NumberFormat();
@@ -99,7 +99,7 @@ export function LinkStatsView({
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl label="Date range" options={RANGE_OPTIONS} value={days} onChange={setDays} className="w-fit max-w-full max-sm:flex max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-1.5" />
+        <SegmentedControl label="Date range" options={RANGE_OPTIONS} value={days} onChange={setDays} className="w-fit max-w-full max-sm:flex max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-1.5 max-[24rem]:[&>button]:px-0.5 max-[24rem]:[&>button]:text-xs" />
         <button type="button" className={button("default", "sm", "max-sm:w-full")} disabled={!current || loading || current.days !== days} onClick={() => current && downloadStatsCsv(current)}>
           <Download aria-hidden="true" />
           Export CSV
@@ -182,6 +182,8 @@ export function ClicksChart({ daily, title = "Clicks per day", framed = false }:
         `Busiest day ${formatDay(peak.date, true)} with ${numbers.format(peak.clicks)}.`;
   const shown = active === null ? null : daily[active];
   const labelEvery = Math.ceil(daily.length / 6);
+  // With 90 days, 3px gaps alone are wider than a phone's chart and leave the bars no width.
+  const gap = daily.length > 31 ? "gap-px sm:gap-[3px]" : "gap-[3px]";
 
   // Arrow keys walk the days, so keyboard users get the same readout as hover.
   function onKeyDown(e: KeyboardEvent) {
@@ -199,7 +201,7 @@ export function ClicksChart({ daily, title = "Clicks per day", framed = false }:
   }
 
   return (
-    <figure className={`${framed ? card : "rounded-xl bg-subtle/70"} px-4 pt-4 pb-3.5 sm:px-5`}>
+    <figure className={`${framed ? card : "rounded-xl bg-subtle/60"} px-4 pt-4 pb-3.5 sm:px-5`}>
       <figcaption className="flex items-center justify-between gap-4">
         <h3 className={subheading}>{title}</h3>
         <button type="button" className={button("ghost", "sm", "-mr-2 text-muted")} onClick={() => setAsTable(!asTable)} aria-pressed={asTable}>
@@ -221,7 +223,7 @@ export function ClicksChart({ daily, title = "Clicks per day", framed = false }:
               {daily.map((d) => (
                 <tr key={d.date} className="border-b border-line last:border-b-0">
                   <td className="p-2">{formatDay(d.date, true)}</td>
-                  <td className="p-2 text-right tabular-nums">{numbers.format(d.clicks)}</td>
+                  <td className="p-2 text-right">{numbers.format(d.clicks)}</td>
                 </tr>
               ))}
             </tbody>
@@ -241,13 +243,13 @@ export function ClicksChart({ daily, title = "Clicks per day", framed = false }:
           </div>
           <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
             {/* Ticks sit centred on the top, middle and bottom gridlines. */}
-            <div className="flex h-44 flex-col justify-between text-right text-[0.6875rem] leading-none text-muted tabular-nums" aria-hidden="true">
+            <div className="flex h-44 flex-col sm:h-56 justify-between text-right text-[0.6875rem] leading-none text-muted" aria-hidden="true">
               <span className="-translate-y-1/2">{numbers.format(max)}</span>
               <span>{numbers.format(max / 2)}</span>
               <span className="translate-y-1/2">0</span>
             </div>
             <div
-              className={`flex h-44 items-end gap-[3px] rounded-xs border-b border-line-strong bg-[linear-gradient(var(--color-line)_0_0),linear-gradient(var(--color-line)_0_0)] bg-[length:100%_1px] bg-[position:top,center] bg-no-repeat ${focusRing}`}
+              className={`flex h-44 items-end sm:h-56 ${gap} rounded-xs border-b border-line-strong bg-[linear-gradient(var(--color-line)_0_0),linear-gradient(var(--color-line)_0_0)] bg-[length:100%_1px] bg-[position:top,center] bg-no-repeat ${focusRing}`}
               role="img"
               aria-label={summary}
               tabIndex={0}
@@ -263,7 +265,7 @@ export function ClicksChart({ daily, title = "Clicks per day", framed = false }:
                 >
                   {d.clicks > 0 && (
                     <span
-                      className="w-full max-w-7 min-h-[3px] rounded-t-[4px] bg-accent/85 transition-colors group-[.is-active]:bg-accent"
+                      className="w-full max-w-7 min-h-[3px] rounded-t-[4px] bg-accent transition-colors group-[.is-active]:bg-accent-hover"
                       style={{ height: `${(d.clicks / max) * 100}%` }}
                     />
                   )}
@@ -271,7 +273,7 @@ export function ClicksChart({ daily, title = "Clicks per day", framed = false }:
               ))}
             </div>
             {/* Labels can be wider than a column, so they spill evenly to both sides (the end ones inwards). */}
-            <div className="col-start-2 mt-1.5 flex gap-[3px] text-[0.6875rem] text-muted" aria-hidden="true">
+            <div className={`col-start-2 mt-1.5 flex ${gap} text-[0.6875rem] text-muted`} aria-hidden="true">
               {daily.map((d, i) => {
                 const last = daily.length - 1;
                 // Every few days, but not so close to the last label that they collide.
@@ -313,7 +315,7 @@ export function Breakdown({ title, items, total }: { title: string; items: Named
                   <span className="truncate" title={item.name}>
                     {item.name}
                   </span>
-                  <span className="whitespace-nowrap tabular-nums">
+                  <span className="whitespace-nowrap">
                     {numbers.format(item.clicks)} <span className="text-muted">· {share}%</span>
                   </span>
                 </div>

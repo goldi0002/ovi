@@ -192,7 +192,7 @@ function OviApp() {
         />
 
         {/* The same element whether or not someone is signed in, so the page inside keeps its state. */}
-        <div className={`flex flex-col ${account ? "min-h-dvh max-lg:min-h-[calc(100dvh-3.5rem)] max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pl-60" : "min-h-[calc(100dvh-3.5rem)]"}`}>
+        <div className={`flex flex-col ${account ? "min-h-dvh max-lg:min-h-[calc(100dvh-4rem)] max-lg:pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pl-60" : "min-h-[calc(100dvh-4rem)]"}`}>
           {!online && (
             <div className={`${container} pt-4`}>
               <p className="flex items-center gap-3 rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-[0.8125rem] text-muted" role="status">

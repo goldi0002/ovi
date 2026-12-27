@@ -101,7 +101,7 @@ export function Menu({ trigger, label, triggerClassName, items, header, placemen
               }}
               type="button"
               role="menuitem"
-              className={`flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[0.8125rem] font-medium hover:bg-hover focus:bg-hover [&_svg]:size-4 [&_svg]:text-muted ${focusRing} ${
+              className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left pointer-coarse:py-2.5 text-[0.8125rem] font-medium hover:bg-hover focus:bg-hover [&_svg]:size-4 [&_svg]:text-muted ${focusRing} ${
                 item.destructive ? "text-danger [&_svg]:text-danger" : "text-ink"
               }`}
               onClick={() => {

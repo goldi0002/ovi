@@ -4,7 +4,7 @@ import { loadTheme, saveTheme, type ThemeChoice } from "./storage";
 // public/theme.js does the same before first paint; keep the two in step.
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 /** The browser chrome's colour (meta theme-color): each scheme's page background in styles.css. */
-export const THEME_COLORS = { light: "#f5f5f7", dark: "#141416" } as const;
+export const THEME_COLORS = { light: "#f2f5fc", dark: "#080c1f" } as const;
 
 function systemPrefersDark(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia(DARK_QUERY).matches;

@@ -76,7 +76,7 @@ export function TagInput({ id, tags, onChange, error, disabled, onPendingChange 
   return (
     <div className="grid gap-1.5">
       <div
-        className={`flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg px-2 py-1.5 focus-within:ring-[3px] focus-within:ring-accent/25 ${
+        className={`flex min-h-10 flex-wrap items-center gap-1.5 rounded-[20px] px-3 py-1.5 pointer-coarse:min-h-11 focus-within:ring-[3px] focus-within:ring-accent/25 ${
           disabled ? "bg-subtle" : "bg-field"
         } ${shownError ? "shadow-[inset_0_0_0_1px_var(--color-danger)]" : "shadow-field focus-within:shadow-[inset_0_0_0_1px_var(--color-accent)]"}`}
       >
@@ -108,7 +108,7 @@ export function TagInput({ id, tags, onChange, error, disabled, onPendingChange 
           spellCheck={false}
           aria-invalid={shownError ? true : undefined}
           aria-describedby={`${id}-note`}
-          className="h-6 min-w-24 flex-1 bg-transparent text-sm font-normal text-ink outline-none placeholder:text-placeholder disabled:cursor-not-allowed"
+          className="h-6 min-w-24 flex-1 bg-transparent text-sm max-sm:text-base font-normal text-ink outline-none placeholder:text-placeholder disabled:cursor-not-allowed"
         />
       </div>
       {shownError ? (

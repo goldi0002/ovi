@@ -59,7 +59,7 @@ export function AdminPage({ api, state, onLogIn, onUnauthorized }: Props) {
           <Overview data={overview.data} error={overview.error} />
 
           <section className="grid gap-4">
-            <div className={`${segmentTrack} w-fit`} role="tablist" aria-label="Admin lists">
+            <div className={`${segmentTrack} w-fit max-w-full overflow-x-auto`} role="tablist" aria-label="Admin lists">
               {(["users", "links", "reports", "blocked"] as const).map((t) => (
                 <button
                   key={t}
@@ -67,12 +67,12 @@ export function AdminPage({ api, state, onLogIn, onUnauthorized }: Props) {
                   role="tab"
                   aria-selected={tab === t}
                   aria-label={t === "reports" && openReports > 0 ? `Reports, ${openReports} open` : undefined}
-                  className={segment(tab === t, "px-4")}
+                  className={segment(tab === t, "sm:px-4 max-sm:px-2.5")}
                   onClick={() => setTab(t)}
                 >
                   {t === "users" ? "Users" : t === "links" ? "Links" : t === "reports" ? "Reports" : "Blocked sites"}
                   {t === "reports" && openReports > 0 && (
-                    <span className="ml-1.5 rounded-full bg-error-bg px-1.5 py-px text-xs font-medium text-danger tabular-nums" aria-hidden="true">
+                    <span className="ml-1.5 rounded-full bg-error-bg px-1.5 py-px text-xs font-medium text-danger" aria-hidden="true">
                       {numbers.format(openReports)}
                     </span>
                   )}
@@ -164,14 +164,14 @@ function Overview({ data, error }: { data: AdminOverview | null; error: string |
               {data.topLinks.map((l) => (
                 <li key={l.code} className="flex min-w-0 items-baseline justify-between gap-3 text-sm">
                   <span className="min-w-0">
-                    <a href={l.shortUrl} target="_blank" rel="noreferrer" className="block truncate font-mono text-[0.8125rem] font-semibold text-accent-text hover:underline" title={l.shortUrl}>
+                    <a href={l.shortUrl} target="_blank" rel="noreferrer" className="block truncate text-[0.9375rem] font-semibold text-accent-text hover:underline" title={l.shortUrl}>
                       /{l.code}
                     </a>
                     <span className="block truncate text-xs text-muted" title={l.url}>
                       {l.ownerName ?? "No account"} · {l.url}
                     </span>
                   </span>
-                  <span className="shrink-0 font-medium tabular-nums">{numbers.format(l.clicks)}</span>
+                  <span className="shrink-0 font-medium">{numbers.format(l.clicks)}</span>
                 </li>
               ))}
             </ol>
@@ -193,14 +193,14 @@ function SearchBox({ label, placeholder, onSearch }: { label: string; placeholde
     <form role="search" onSubmit={submit} className="flex w-full min-w-0 gap-2 sm:w-auto sm:max-w-sm sm:flex-1">
       <label className="relative min-w-0 flex-1">
         <span className="sr-only">{label}</span>
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-placeholder" aria-hidden="true" />
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-placeholder" aria-hidden="true" />
         <input
           type="search"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={placeholder}
           maxLength={100}
-          className={`${input} pl-8`}
+          className={`${input} pl-10`}
         />
       </label>
       <button type="submit" className={button("default", "md")} aria-label={`Search ${label.toLowerCase()}`}>
@@ -311,7 +311,7 @@ function UsersList({
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-[0.9375rem] font-semibold">
-          Users {data && <span className="rounded-full bg-subtle px-2 py-px text-xs font-medium text-muted tabular-nums">{data.total}</span>}
+          Users {data && <span className="rounded-full bg-subtle px-2 py-px text-xs font-medium text-muted">{data.total}</span>}
         </p>
         <SearchBox
           label="Users"
@@ -438,7 +438,7 @@ function LinksList({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <p className="flex items-center gap-2 text-[0.9375rem] font-semibold">
-            Links {data && <span className="rounded-full bg-subtle px-2 py-px text-xs font-medium text-muted tabular-nums">{data.total}</span>}
+            Links {data && <span className="rounded-full bg-subtle px-2 py-px text-xs font-medium text-muted">{data.total}</span>}
           </p>
           <div className={segmentTrack} role="group" aria-label="Made by">
             {presets.map((p) => (
@@ -497,7 +497,7 @@ function LinksList({
                     href={row.link.shortUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="max-w-full truncate font-mono text-[0.8125rem] font-semibold text-accent-text hover:underline"
+                    className="max-w-full truncate text-[0.9375rem] font-semibold text-accent-text hover:underline"
                     title={row.link.shortUrl}
                   >
                     /{row.link.code}
@@ -631,7 +631,7 @@ function ReportsList({ api, onUnauthorized, onChanged }: { api: OviApi; onUnauth
   return (
     <div className="grid gap-3">
       <p className="flex items-center gap-2 text-[0.9375rem] font-semibold">
-        Reported links {data && <span className="rounded-full bg-subtle px-2 py-px text-xs font-medium text-muted tabular-nums">{data.total}</span>}
+        Reported links {data && <span className="rounded-full bg-subtle px-2 py-px text-xs font-medium text-muted">{data.total}</span>}
       </p>
       {(error || actionError) && (
         <p className={errorBox} role="alert">
@@ -656,7 +656,7 @@ function ReportsList({ api, onUnauthorized, onChanged }: { api: OviApi; onUnauth
               <Row key={row.code}>
                 <div className="min-w-0">
                   <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="font-mono text-[0.8125rem] font-semibold" title={row.shortUrl}>
+                    <span className="text-[0.9375rem] font-semibold" title={row.shortUrl}>
                       /{row.code}
                     </span>
                     <Badge tone="danger">
@@ -778,7 +778,7 @@ function BlockedSitesList({ api, onUnauthorized }: { api: OviApi; onUnauthorized
   return (
     <div className="grid gap-3">
       <p className="flex items-center gap-2 text-[0.9375rem] font-semibold">
-        Blocked sites {data && <span className="rounded-full bg-subtle px-2 py-px text-xs font-medium text-muted tabular-nums">{data.items.length}</span>}
+        Blocked sites {data && <span className="rounded-full bg-subtle px-2 py-px text-xs font-medium text-muted">{data.items.length}</span>}
       </p>
       <form onSubmit={add} className={`${card} grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end`} aria-label="Block a site">
         <label className="grid gap-1.5 text-[0.8125rem] font-medium">
@@ -821,7 +821,7 @@ function BlockedSitesList({ api, onUnauthorized }: { api: OviApi; onUnauthorized
           {data.items.map((row) => (
             <Row key={row.id}>
               <div className="min-w-0">
-                <p className="truncate font-mono text-[0.8125rem] font-semibold" title={row.host}>
+                <p className="truncate text-[0.9375rem] font-semibold" title={row.host}>
                   {row.host}
                 </p>
                 {row.reason && <p className="break-words text-[0.8125rem] text-muted">{row.reason}</p>}

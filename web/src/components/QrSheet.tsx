@@ -41,7 +41,7 @@ export function QrSheet({ links, onClose }: { links: Link[]; onClose: () => void
         {printable.map((link) => (
           <li key={link.code} className="qr-cell grid justify-items-center gap-1.5 rounded-lg border border-black/20 p-3 text-center">
             <img src={link.qrCodeUrl} alt={`QR code for /${link.code}`} width={200} height={200} className="aspect-square w-full max-w-[12rem]" />
-            <p className="font-mono text-[0.8125rem] font-semibold break-all">{displayUrl(link.shortUrl)}</p>
+            <p className="text-[0.9375rem] font-semibold break-all">{displayUrl(link.shortUrl)}</p>
             <p className="line-clamp-2 text-xs break-all text-black/70">{link.url}</p>
           </li>
         ))}

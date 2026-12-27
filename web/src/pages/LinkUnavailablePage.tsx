@@ -1,6 +1,6 @@
 import { LinkIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { button, card, container } from "../ui";
+import { button, card, container, pageTitle } from "../ui";
 import { usePageTitle } from "./common";
 
 export type LinkState = "not-found" | "expired" | "disabled";
@@ -27,10 +27,10 @@ export function LinkUnavailablePage({ state }: { state: LinkState }) {
   return (
     <main className={`${container} grid min-h-dvh flex-1 place-items-center py-8 sm:py-10`}>
       <div className={`${card} grid w-full max-w-xl justify-items-center gap-2 px-6 py-12 text-center`}>
-        <span className="mb-2 grid size-11 place-items-center rounded-xl bg-accent-soft text-accent-text [&_svg]:size-5" aria-hidden="true">
+        <span className="mb-2 grid size-12 place-items-center rounded-full bg-accent-soft text-accent-text [&_svg]:size-5" aria-hidden="true">
           <LinkIcon />
         </span>
-        <h1 ref={heading} tabIndex={-1} className="text-[1.625rem] leading-tight font-semibold tracking-[-0.02em] outline-none">
+        <h1 ref={heading} tabIndex={-1} className={`${pageTitle} outline-none`}>
           {title}
         </h1>
         <p className="text-sm text-muted">{body}</p>

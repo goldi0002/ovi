@@ -12,7 +12,7 @@ Try it at **[getovi.link](https://getovi.link)**, or [run your own in two minute
 
 | Your links | Click stats, in dark mode |
 |---|---|
-| ![The My Links page: search, a status filter, a Sort by menu, and short links with their destination, clicks, age and status](screenshots/links.png) | ![Stats for one link: a 7, 30 or 90 day range, an Export CSV button, clicks per day, and the top referrers, devices and browsers](screenshots/stats-dark.png) |
+| ![The My Links page: search, a status filter, a Sort by menu, and short links with their destination, tags, clicks and status](screenshots/links.png) | ![Stats for one link: a 7, 30 or 90 day range, an Export CSV button, clicks per day, and the top referrers, devices and browsers](screenshots/stats-dark.png) |
 
 Style a QR code in your browser: your colours, a size and an optional centre logo, downloaded as SVG or PNG.
 
@@ -26,9 +26,9 @@ The admin dashboard: totals, clicks over the last 14 days, top links, and tabs f
 
 Two short tours with no sound, on a phone-sized and a desktop-sized screen, in light and dark mode: shortening a link, searching and sorting, click stats with a range picker and CSV export, and styling a QR code. Select a clip for the full-quality MP4.
 
-| Desktop (35 s) | Phone (22 s) |
+| Desktop (46 s) | Phone (32 s) |
 |---|---|
-| <a href="demo/ovi-desktop.mp4"><img src="demo/ovi-desktop.gif" alt="A silent tour of Ovi on a desktop screen: shorten a link, copy it or download its QR code, search and sort My Links, pick a stats range and export a CSV, style a QR code, and switch to dark mode" width="560"></a> | <a href="demo/ovi-mobile.mp4"><img src="demo/ovi-mobile.gif" alt="A silent tour of Ovi on a phone: shorten a link, My Links with search and sort, click stats, the QR code generator page, and dark mode" width="220"></a> |
+| <a href="demo/ovi-desktop.mp4"><img src="demo/ovi-desktop.gif" alt="A silent tour of Ovi on a desktop screen: shorten a link, copy it, search and sort My Links, pick a stats range and export a CSV, style a QR code, and switch to dark mode" width="560"></a> | <a href="demo/ovi-mobile.mp4"><img src="demo/ovi-mobile.gif" alt="A silent tour of Ovi on a phone: shorten a link, My Links with search and sort, click stats, the QR code generator page, and dark mode" width="220"></a> |
 
 ## Features
 

@@ -1,4 +1,4 @@
-import { ChartColumn, ChevronLeft, ChevronRight, Copy, Download, Link2, Lock, Pencil, Plus, QrCode, RefreshCw, SearchX, Trash2, X } from "lucide-react";
+import { ChartColumn, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Link2, Lock, Pencil, Plus, QrCode, RefreshCw, SearchX, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, isExpired, isUsedUp, type Link, type LinkSort, type LinkStatus, type OviApi, type Page, type TagCount } from "../api";
 import { displayUrl, formatDateTime, formatRelative, usesLeftText } from "../format";
@@ -58,7 +58,7 @@ function TagFilterChip({ tag, count, pressed, onToggle }: { tag: string; count?:
       }`}
     >
       {tag}
-      {count !== undefined && <span className={`tabular-nums ${pressed ? "" : "text-placeholder"}`}>{count}</span>}
+      {count !== undefined && <span className={pressed ? "" : "text-placeholder"}>{count}</span>}
       {pressed && <X className="size-3" aria-hidden="true" />}
     </button>
   );
@@ -71,8 +71,8 @@ interface Props {
 
 // A fixed-layout table from md up, so long URLs are cut off instead of widening the page.
 // Below md each row becomes a small card: code and clicks, then the destination, then status and actions.
-const th = "border-b border-line px-4 py-2.5 text-left text-xs font-medium text-muted first:pl-5 last:pr-5";
-const td = "px-4 py-3 align-middle first:pl-5 last:pr-5 max-md:p-0 max-md:first:pl-0 max-md:last:pr-0";
+const th = "border-b border-line px-4 py-3 text-left text-[0.8125rem] font-medium text-muted first:pl-6 last:pr-5";
+const td = "px-4 py-3.5 align-middle first:pl-6 last:pr-5 max-xl:p-0 max-xl:first:pl-0 max-xl:last:pr-0";
 
 /** Whether a link works, until when, and how many uses it has left. */
 export function Status({ link }: { link: Link }) {
@@ -92,7 +92,7 @@ export function Status({ link }: { link: Link }) {
   return (
     <span className="flex flex-col items-start gap-1">
       {state}
-      <span className="text-xs text-muted tabular-nums">{uses}</span>
+      <span className="text-xs text-muted">{uses}</span>
     </span>
   );
 }
@@ -344,8 +344,9 @@ export function LinksTable({ api, onUnauthorized }: Props) {
         />
         <label className="flex items-center gap-2 whitespace-nowrap text-[0.8125rem] font-medium text-muted max-sm:w-full">
           Sort by
+          <span className="relative max-sm:flex-1">
           <select
-            className={`${input} w-auto max-sm:flex-1`}
+            className={`${input} cursor-pointer appearance-none pr-10 font-medium`}
             value={sort}
             onChange={(e) => changeSort(e.target.value as LinkSort)}
           >
@@ -355,6 +356,8 @@ export function LinksTable({ api, onUnauthorized }: Props) {
               </option>
             ))}
           </select>
+          <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2" aria-hidden="true" />
+          </span>
         </label>
       </div>
 
@@ -373,12 +376,12 @@ export function LinksTable({ api, onUnauthorized }: Props) {
         </p>
       )}
 
-      <div className={`${card} overflow-hidden max-md:rounded-none max-md:bg-transparent max-md:shadow-none`}>
-        <div className="flex items-center justify-between gap-3 px-5 py-3 max-md:px-0 max-md:pt-0">
-          <h2 className="flex items-center gap-2 text-[0.9375rem] font-semibold">
+      <div className={`${card} overflow-hidden max-xl:overflow-visible max-xl:rounded-none max-xl:bg-transparent max-xl:shadow-none`}>
+        <div className="flex items-center justify-between gap-3 py-4 pr-5 pl-6 max-xl:px-0 max-xl:pt-0">
+          <h2 className="flex items-center gap-2 text-base font-bold tracking-[-0.01em]">
             {STATUSES.find((s) => s.value === status)!.heading}
             {data && (
-              <span className="rounded-full bg-subtle px-2 py-px text-xs font-medium text-muted tabular-nums">{data.total}</span>
+              <span className="rounded-full bg-subtle px-2 py-px text-xs font-medium text-muted">{data.total}</span>
             )}
           </h2>
           <button
@@ -395,11 +398,11 @@ export function LinksTable({ api, onUnauthorized }: Props) {
 
         {selected.size > 0 && (
           <div
-            className="flex flex-wrap items-center gap-2 border-t border-line bg-subtle px-5 py-2 text-[0.8125rem] max-md:mb-3 max-md:rounded-xl max-md:border-0 max-md:px-3"
+            className="flex flex-wrap items-center gap-2 border-t border-line bg-subtle px-5 py-2 text-[0.8125rem] max-xl:mb-3 max-xl:rounded-xl max-xl:border-0 max-xl:px-3"
             role="region"
             aria-label="Selected links"
           >
-            <span className="mr-auto font-medium tabular-nums" aria-live="polite">
+            <span className="mr-auto font-medium" aria-live="polite">
               {selected.size} selected
             </span>
             <button type="button" className={button("default", "sm")} onClick={() => void copySelected()} disabled={bulkBusy}>
@@ -459,8 +462,8 @@ export function LinksTable({ api, onUnauthorized }: Props) {
           ))}
 
         {data && data.items.length > 0 && (
-          <table className="w-full table-fixed border-collapse text-sm max-md:block">
-            <thead className="max-md:hidden">
+          <table className="w-full table-fixed border-collapse text-sm max-xl:block">
+            <thead className="max-xl:hidden">
               <tr>
                 <th className={`${th} w-10 pr-0!`}>
                   <input
@@ -477,24 +480,24 @@ export function LinksTable({ api, onUnauthorized }: Props) {
                 <th className={`${th} w-44`}>Short link</th>
                 <th className={th}>Destination</th>
                 <th className={`${th} w-20 text-right`}>Clicks</th>
-                <th className={`${th} w-32 max-lg:hidden`}>Created</th>
+                <th className={`${th} w-32 max-[90rem]:hidden`}>Created</th>
                 <th className={`${th} w-44`}>Status</th>
-                <th className={`${th} w-46`}>
+                <th className={`${th} w-58`}>
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="max-md:grid max-md:gap-3">
+            <tbody className="max-xl:grid max-xl:gap-3 md:max-xl:grid-cols-2">
               {data.items.map((link) => {
                 const expired = isExpired(link);
                 return (
                   <tr
                     key={link.code}
-                    className={`transition-colors md:border-b md:border-line md:last:border-b-0 md:hover:bg-hover/60 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-2 max-md:rounded-xl max-md:bg-surface max-md:px-4 max-md:pt-3.5 max-md:pb-2.5 max-md:shadow-card ${
+                    className={`transition-colors xl:border-b xl:border-line xl:last:border-b-0 xl:hover:bg-hover/60 max-xl:grid max-xl:grid-cols-[minmax(0,1fr)_auto] max-xl:grid-rows-[auto_1fr_auto_auto] max-xl:gap-x-3 max-xl:gap-y-2 max-xl:rounded-2xl max-xl:bg-surface max-xl:px-4 max-xl:pt-4 max-xl:pb-2 max-xl:shadow-card ${
                       deleting === link.code ? "opacity-50" : ""
                     }`}
                   >
-                    <td className={`${td} w-10 pr-0! max-md:col-span-2 max-md:row-start-4 max-md:w-auto max-md:border-t max-md:border-line max-md:pt-2`}>
+                    <td className={`${td} w-10 pr-0! max-xl:z-10 max-xl:col-start-1 max-xl:row-start-4 max-xl:w-fit max-xl:self-center`}>
                       <label className="flex cursor-pointer items-center gap-2">
                         <input
                           type="checkbox"
@@ -503,17 +506,17 @@ export function LinksTable({ api, onUnauthorized }: Props) {
                           checked={selected.has(link.code)}
                           onChange={() => toggle(link)}
                         />
-                        <span className="text-xs text-muted md:hidden" aria-hidden>
+                        <span className="text-xs text-muted max-[22rem]:hidden xl:hidden" aria-hidden>
                           Select
                         </span>
                       </label>
                     </td>
-                    <td className={`${td} truncate max-md:col-start-1 max-md:row-start-1`}>
+                    <td className={`${td} truncate max-xl:col-start-1 max-xl:row-start-1`}>
                       <a
                         href={link.shortUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className={`font-mono text-[0.8125rem] font-semibold underline-offset-4 hover:underline ${expired ? "text-muted" : "text-accent-text"}`}
+                        className={`text-[0.9375rem] font-semibold underline-offset-4 hover:underline ${expired ? "text-muted" : "text-accent-text"}`}
                         title={link.shortUrl}
                       >
                         /{link.code}
@@ -525,7 +528,7 @@ export function LinksTable({ api, onUnauthorized }: Props) {
                         </span>
                       )}
                     </td>
-                    <td className={`${td} text-muted max-md:col-span-2 max-md:row-start-2 max-md:text-[0.8125rem]`}>
+                    <td className={`${td} text-muted max-xl:col-span-2 max-xl:row-start-2 max-xl:text-[0.8125rem]`}>
                       <div className="truncate" title={link.url}>
                         {link.url}
                       </div>
@@ -549,17 +552,17 @@ export function LinksTable({ api, onUnauthorized }: Props) {
                         </ul>
                       )}
                     </td>
-                    <td className={`${td} text-right font-medium tabular-nums max-md:col-start-2 max-md:row-start-1 max-md:text-[0.8125rem] max-md:font-normal max-md:text-muted`}>
+                    <td className={`${td} text-right font-medium max-xl:col-start-2 max-xl:row-start-1 max-xl:text-[0.8125rem] max-xl:font-normal max-xl:text-muted`}>
                       <span>{link.clicks}</span>
-                      <span className="md:hidden"> {link.clicks === 1 ? "click" : "clicks"}</span>
+                      <span className="xl:hidden"> {link.clicks === 1 ? "click" : "clicks"}</span>
                     </td>
-                    <td className={`${td} whitespace-nowrap text-muted max-lg:hidden`} title={formatDateTime(link.createdAt)}>
+                    <td className={`${td} whitespace-nowrap text-muted max-[90rem]:hidden`} title={formatDateTime(link.createdAt)}>
                       {formatRelative(link.createdAt)}
                     </td>
-                    <td className={`${td} max-md:col-start-1 max-md:row-start-3 max-md:self-center`}>
+                    <td className={`${td} max-xl:col-span-2 max-xl:row-start-3`}>
                       <Status link={link} />
                     </td>
-                    <td className={`${td} max-md:col-start-2 max-md:row-start-3`}>
+                    <td className={`${td} max-xl:col-span-2 max-xl:col-start-1 max-xl:row-start-4 max-xl:-mr-2 max-xl:justify-self-end`}>
                       <div className="flex justify-end gap-0.5">
                         <CopyButton text={link.shortUrl} iconOnly label="Copy link" ariaLabel={`Copy ${displayUrl(link.shortUrl)}`} />
                         <button
@@ -631,13 +634,13 @@ export function LinksTable({ api, onUnauthorized }: Props) {
 export function Pager({ page, totalPages, onPage, range }: { page: number; totalPages: number; onPage: (page: number) => void; range?: string }) {
   return (
     <nav className="flex items-center justify-between gap-3 text-[0.8125rem]" aria-label="Pages">
-      <span className="text-muted tabular-nums max-sm:hidden">{range}</span>
+      <span className="text-muted max-sm:hidden">{range}</span>
       <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
         <button type="button" className={button("default", "sm")} onClick={() => onPage(page - 1)} disabled={page <= 1}>
           <ChevronLeft />
           Previous
         </button>
-        <span className="text-muted tabular-nums">
+        <span className="text-muted">
           Page {page} of {totalPages}
         </span>
         <button type="button" className={button("default", "sm")} onClick={() => onPage(page + 1)} disabled={page >= totalPages}>
@@ -651,12 +654,12 @@ export function Pager({ page, totalPages, onPage, range }: { page: number; total
 
 function TableSkeleton() {
   return (
-    <div className="grid divide-y divide-line border-t border-line max-md:gap-3 max-md:divide-y-0 max-md:border-0" role="status" aria-label="Loading links">
+    <div className="grid divide-y divide-line border-t border-line max-xl:gap-3 max-xl:divide-y-0 max-xl:border-0" role="status" aria-label="Loading links">
       {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="flex items-center gap-6 px-5 py-4 max-md:rounded-xl max-md:bg-surface max-md:shadow-card">
+        <div key={i} className="flex items-center gap-6 px-5 py-4 max-xl:rounded-xl max-xl:bg-surface max-xl:shadow-card">
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-4 flex-1" />
-          <Skeleton className="h-4 w-10 max-md:hidden" />
+          <Skeleton className="h-4 w-10 max-xl:hidden" />
           <Skeleton className="h-5 w-16 rounded-full" />
         </div>
       ))}

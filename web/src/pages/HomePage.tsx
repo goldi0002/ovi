@@ -1,5 +1,5 @@
-import { ArrowRight, ChartColumn, ChevronDown, Clock3, Link2, MousePointerClick, QrCode, ShieldCheck, TimerOff } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { ArrowRight, ChevronDown, Link2, MousePointerClick, ShieldCheck, TimerOff } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, isExpired, type Link, type OviApi } from "../api";
 import { BulkResult } from "../components/BulkResult";
 import { BULK_TEXTAREA_ID } from "../components/BulkShortenForm";
@@ -9,10 +9,13 @@ import { FAQ_ITEMS } from "../components/Faq";
 import { LinkResult } from "../components/LinkResult";
 import { SignInNote } from "../components/SignInNote";
 import { ShortenCard } from "../components/ShortenCard";
+import { UrlRunway } from "../components/UrlRunway";
 import { EmptyState, Skeleton, StatTile } from "../components/ui/primitives";
 import { displayUrl, formatDateTime, formatRelative } from "../format";
+import { DEFAULT_STYLE, buildSvg, svgDataUrl } from "../qrStyle";
 import { AppLink, PAGES } from "../router";
-import { button, card, container, errorBox, focusRing } from "../ui";
+import { button, card, container, errorBox, focusRing, pageTitle, sectionTitle } from "../ui";
+import { Brand } from "../components/Header";
 import { MoreLinks } from "./GuidePages";
 import { LegalLinks } from "./LegalPage";
 import { usePageTitle } from "./common";
@@ -40,10 +43,14 @@ export function HomePage({ api, signedIn, greetingName, anonymousLinkDays, onLog
   const [version, setVersion] = useState(0);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
 
+  // What is in the URL box, for the hero.
+  const [draft, setDraft] = useState("");
+
   return (
-    <main className={signedIn ? `${container} flex-1 py-8 sm:py-10` : "flex-1"}>
-      {signedIn ? <DashboardHeader name={greetingName} /> : <Hero />}
-      <div className={signedIn ? "" : "mx-auto w-full max-w-2xl px-4 sm:px-6"}>
+    <main className="flex-1">
+      {signedIn ? <DashboardHeader name={greetingName} /> : <Hero url={draft} />}
+      {/* The shortener floats half over the hero. */}
+      <div className={`${container} relative z-10 ${signedIn ? "-mt-20" : "-mt-24 sm:-mt-28"}`}>
         <CreatePanel
           api={api}
           signedIn={signedIn}
@@ -51,6 +58,7 @@ export function HomePage({ api, signedIn, greetingName, anonymousLinkDays, onLog
           onLogIn={onLogIn}
           onUnauthorized={onUnauthorized}
           onChanged={changed}
+          onUrlChange={setDraft}
         />
       </div>
       {signedIn ? <Dashboard api={api} version={version} onUnauthorized={onUnauthorized} /> : <LandingDetails />}
@@ -66,7 +74,8 @@ export function CreatePanel({
   onLogIn,
   onUnauthorized,
   onChanged,
-}: Omit<Props, "greetingName"> & { onChanged: () => void }) {
+  onUrlChange,
+}: Omit<Props, "greetingName"> & { onChanged: () => void; onUrlChange?: (url: string) => void }) {
   const [created, setCreated] = useState<Link | null>(null);
   const [bulk, setBulk] = useState<Link[] | null>(null);
   const showCreated = useCallback(
@@ -100,7 +109,7 @@ export function CreatePanel({
 
   return (
     <div className="grid gap-4">
-      <section className={`${card} p-4 sm:p-5`} aria-label="Shorten a link" id="create">
+      <section className="rounded-2xl bg-surface p-4 shadow-lifted sm:p-6 lg:p-7" aria-label="Shorten a link" id="create">
         <ShortenCard
           api={api}
           signedIn={signedIn}
@@ -110,6 +119,7 @@ export function CreatePanel({
           onCreated={showCreated}
           onBulkCreated={showBulk}
           onUnauthorized={onUnauthorized}
+          onUrlChange={onUrlChange}
         />
       </section>
       {!created && !bulk && <InstallBanner />}
@@ -122,44 +132,97 @@ export function CreatePanel({
 
 /* ---------- Visitors ---------- */
 
-function Hero() {
+function Hero({ url }: { url: string }) {
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-8 pb-6 text-center sm:px-6 sm:pt-20 sm:pb-10">
-      <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em] text-balance sm:text-[3rem]">
-        Make any link short enough to share.
-      </h1>
-      <p className="mx-auto mt-3 max-w-md text-base leading-relaxed text-pretty text-muted sm:mt-4 sm:text-[1.0625rem]">
-        Get a short link and a QR code in a second. No account needed.
-      </p>
+    <div className="on-hero -mt-px overflow-hidden">
+      <div className={`${container} pt-8 pb-32 sm:pt-14 sm:pb-40 lg:pt-16`}>
+        <h1 className="max-w-[19ch] text-[clamp(2.25rem,6.6vw,5.5rem)] leading-[1.02] font-bold tracking-[-0.04em] text-balance font-stretch-[116%]">
+          Make any link short enough to share.
+        </h1>
+        <p className="mt-4 max-w-2xl text-base leading-relaxed text-pretty text-muted sm:mt-6 sm:text-xl">
+          Get a short link and a QR code in a second. No account needed.
+        </p>
+        <div className="mt-7 sm:mt-10">
+          <UrlRunway url={url} />
+        </div>
+      </div>
     </div>
   );
 }
 
-const BENEFITS = [
-  { icon: QrCode, title: "A QR code with every link", text: "Download a sharp PNG for print, slides or packaging. It always points to your short link." },
-  { icon: ChartColumn, title: "Clicks, without tracking people", text: "See clicks per day, where they came from, and which devices and browsers. Never IP addresses." },
-  { icon: Clock3, title: "Your code, your expiry", text: "Pick a code you can say out loud, like /launch, and set the day the link stops working." },
-];
-
+/** What comes with a link, each shown as the thing itself. The pictures are examples, hidden from screen readers. */
 function LandingDetails() {
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-16 sm:px-6">
-      <ul className="mt-12 grid gap-5 sm:mt-20 sm:grid-cols-3 sm:gap-8">
-        {BENEFITS.map(({ icon: Icon, title, text }) => (
-          <li key={title} className="flex gap-3.5 sm:grid sm:content-start sm:gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-text" aria-hidden="true">
-              <Icon className="size-[18px]" />
-            </span>
-            <div>
-              <h2 className="text-[0.9375rem] font-semibold">{title}</h2>
-              <p className="mt-0.5 text-sm leading-relaxed text-muted">{text}</p>
-            </div>
+    <>
+      <div className={`${container} pb-20 sm:pb-28`}>
+        <ul className="mt-16 grid gap-4 sm:mt-24 lg:grid-cols-12 lg:gap-5">
+          <li className={`${card} flex flex-col gap-8 p-6 sm:max-lg:flex-row sm:max-lg:items-center sm:p-8 lg:col-span-5 lg:row-span-2 lg:justify-between lg:p-10`}>
+            <Benefit title="A QR code with every link" text="Download a sharp PNG for print, slides or packaging. It always points to your short link." />
+            <SiteQrCode />
           </li>
-        ))}
-      </ul>
-      <Faq />
-      <MoreLinks className="mt-12 justify-center" />
-      <LegalLinks className="mt-3 justify-center" />
+          <li className={`${card} grid items-center gap-8 p-6 sm:grid-cols-2 sm:p-8 lg:col-span-7 lg:p-10`}>
+            <Benefit title="Clicks, without tracking people" text="See clicks per day, where they came from, and which devices and browsers. Never IP addresses." />
+            <SampleClicks />
+          </li>
+          <li className={`${card} grid items-center gap-8 p-6 sm:grid-cols-2 sm:p-8 lg:col-span-7 lg:p-10`}>
+            <Benefit title="Your code, your expiry" text="Pick a code you can say out loud, like /launch, and set the day the link stops working." />
+            <SampleCode />
+          </li>
+        </ul>
+        <Faq />
+      </div>
+      <footer className="border-t border-line bg-surface">
+        <div className={`${container} flex flex-wrap items-center justify-between gap-x-10 gap-y-5 py-10`}>
+          <Brand />
+          <div className="grid gap-3 lg:justify-items-end">
+            <MoreLinks />
+            <LegalLinks />
+          </div>
+        </div>
+      </footer>
+    </>
+  );
+}
+
+function Benefit({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="min-w-0 flex-1 lg:flex-none">
+      <h2 className="text-xl leading-snug font-bold tracking-[-0.02em] text-balance font-stretch-[108%] sm:text-2xl">{title}</h2>
+      <p className="mt-2 max-w-md text-[0.9375rem] leading-relaxed text-pretty text-muted sm:text-base">{text}</p>
+    </div>
+  );
+}
+
+/** A working QR code for this site. Always dark on white, in both themes, so it scans. */
+function SiteQrCode() {
+  const src = useMemo(() => svgDataUrl(buildSvg(window.location.origin, { ...DEFAULT_STYLE, foreground: "#0b1033" })), []);
+  return (
+    <div className="w-full max-w-72 self-center rounded-2xl bg-white p-3 shadow-control sm:max-lg:max-w-52 lg:max-w-80">
+      <img src={src} alt="" width={320} height={320} className="aspect-square w-full" />
+    </div>
+  );
+}
+
+const SAMPLE_CLICKS = [18, 26, 22, 41, 37, 58, 49, 66, 61, 84, 72, 100];
+
+function SampleClicks() {
+  return (
+    <div aria-hidden="true" className="flex h-32 items-end gap-1.5 border-b border-line-strong sm:h-36">
+      {SAMPLE_CLICKS.map((height, i) => (
+        <span key={i} className="flex-1 rounded-t-md bg-accent" style={{ height: `${height}%` }} />
+      ))}
+    </div>
+  );
+}
+
+function SampleCode() {
+  return (
+    <div aria-hidden="true" className="grid min-w-0 gap-3">
+      <p className="flex h-14 min-w-0 items-center rounded-full px-5 text-lg font-medium shadow-field">
+        <span className="truncate text-muted">{window.location.host}/</span>
+        <span className="font-bold text-accent-text">launch</span>
+      </p>
+      <p className="justify-self-start rounded-full bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text">Expires 31 December</p>
     </div>
   );
 }
@@ -167,20 +230,20 @@ function LandingDetails() {
 // The answers here are repeated in the FAQPage structured data in index.html; see Faq.tsx.
 function Faq() {
   return (
-    <section aria-labelledby="faq-title" className="mx-auto mt-16 max-w-2xl sm:mt-20">
-      <h2 id="faq-title" className="text-center text-xl font-semibold tracking-[-0.01em]">
+    <section aria-labelledby="faq-title" className="mt-20 grid gap-6 sm:mt-28 lg:grid-cols-12 lg:gap-5">
+      <h2 id="faq-title" className={`${sectionTitle} lg:col-span-5`}>
         Good to know
       </h2>
-      <div className={`${card} mt-6 divide-y divide-line`}>
+      <div className="divide-y divide-line border-y border-line lg:col-span-7">
         {FAQ_ITEMS.map(({ q, a }) => (
           <details key={q} className="group">
             <summary
-              className={`flex cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-5 py-4 text-[0.9375rem] font-medium hover:bg-hover/50 ${focusRing}`}
+              className={`flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg py-5 text-base font-semibold hover:text-accent-text ${focusRing}`}
             >
               {q}
-              <ChevronDown className="chevron size-4 shrink-0 text-muted transition-[rotate] duration-200" aria-hidden="true" />
+              <ChevronDown className="chevron size-5 shrink-0 text-muted transition-[rotate] duration-200" aria-hidden="true" />
             </summary>
-            <p className="-mt-1 px-5 pb-4 text-sm leading-relaxed text-muted">{a}</p>
+            <p className="-mt-1 max-w-[68ch] pr-9 pb-6 text-[0.9375rem] leading-relaxed text-muted">{a}</p>
           </details>
         ))}
       </div>
@@ -197,12 +260,14 @@ function greeting(now = new Date()): string {
 
 function DashboardHeader({ name }: { name: string | null }) {
   return (
-    <div className="mb-6 sm:mb-8">
-      <h1 className="text-[1.625rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[1.875rem]">
-        {greeting()}
-        {name ? `, ${name}` : ""}
-      </h1>
-      <p className="mt-1 text-sm text-muted">Make a new link, or check how your links are doing.</p>
+    <div className="on-hero">
+      <div className={`${container} pt-8 pb-28 sm:pt-12`}>
+        <h1 className={pageTitle}>
+          {greeting()}
+          {name ? `, ${name}` : ""}
+        </h1>
+        <p className="mt-2 text-[0.9375rem] text-muted sm:text-base">Make a new link, or check how your links are doing.</p>
+      </div>
     </div>
   );
 }
@@ -282,7 +347,7 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
   const loading = summary === null && error === null;
 
   return (
-    <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6">
+    <div className={`${container} mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 pb-10 sm:mt-8`}>
       {error && (
         <p className={errorBox} role="alert">
           {error}
@@ -290,8 +355,9 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
       )}
 
       <section aria-label="Overview">
-        <dl className="grid grid-cols-4 gap-3 max-lg:grid-cols-2 sm:gap-4">
+        <dl className="grid grid-cols-4 gap-px overflow-hidden rounded-2xl bg-line shadow-card max-xl:grid-cols-2">
           <StatTile
+            plain
             icon={<Link2 />}
             label="Total links"
             loading={loading}
@@ -299,6 +365,7 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
             note={summary && (summary.madeThisWeek > 0 ? `${numbers.format(summary.madeThisWeek)} made this week` : "None made this week")}
           />
           <StatTile
+            plain
             icon={<MousePointerClick />}
             label="Total clicks"
             loading={loading}
@@ -313,6 +380,7 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
             }
           />
           <StatTile
+            plain
             icon={<ShieldCheck />}
             label="Active links"
             loading={loading}
@@ -320,6 +388,7 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
             note={summary && (summary.expiringSoon > 0 ? `${numbers.format(summary.expiringSoon)} expire within a week` : "Working right now")}
           />
           <StatTile
+            plain
             icon={<TimerOff />}
             label="Expired links"
             loading={loading}
@@ -343,13 +412,13 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
             ) : (
               <ul className="divide-y divide-line">
                 {summary?.recent.map((link) => (
-                  <li key={link.code} className="flex items-center gap-3 px-5 py-3">
+                  <li key={link.code} className="flex items-center gap-3 px-5 py-3.5 sm:px-6">
                     <div className="min-w-0 flex-1">
                       <a
                         href={link.shortUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className={`block truncate font-mono text-[0.8125rem] font-semibold underline-offset-4 hover:underline ${
+                        className={`block truncate text-[0.9375rem] font-semibold underline-offset-4 hover:underline ${
                           isExpired(link) ? "text-muted" : "text-accent-text"
                         }`}
                         title={link.shortUrl}
@@ -360,7 +429,7 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
                         {link.url}
                       </p>
                     </div>
-                    <div className="shrink-0 text-right text-xs text-muted tabular-nums max-sm:hidden">
+                    <div className="shrink-0 text-right text-xs text-muted max-sm:hidden">
                       <p className="font-medium text-ink">
                         {numbers.format(link.clicks)} {link.clicks === 1 ? "click" : "clicks"}
                       </p>
@@ -382,12 +451,12 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
                   <li key={link.code}>
                     <AppLink
                       href={`${PAGES.analytics}?code=${encodeURIComponent(link.code)}`}
-                      className={`grid gap-1.5 rounded-lg px-3 py-2.5 hover:bg-hover ${focusRing}`}
+                      className={`grid gap-2 rounded-xl px-3 py-2.5 sm:px-4 hover:bg-hover ${focusRing}`}
                       aria-label={`Analytics for /${link.code}, ${numbers.format(link.clicks)} clicks`}
                     >
-                      <span className="flex items-baseline justify-between gap-3 text-[0.8125rem]">
-                        <span className="truncate font-mono font-semibold">/{link.code}</span>
-                        <span className="shrink-0 font-medium tabular-nums">{numbers.format(link.clicks)}</span>
+                      <span className="flex items-baseline justify-between gap-3 text-sm">
+                        <span className="truncate font-semibold">/{link.code}</span>
+                        <span className="shrink-0 font-medium">{numbers.format(link.clicks)}</span>
                       </span>
                       <span className="block h-1.5 overflow-hidden rounded-full bg-segment" aria-hidden="true">
                         <span
@@ -405,29 +474,6 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
           </Panel>
         </div>
       )}
-
-      <nav aria-label="Shortcuts" className="grid gap-3 max-sm:hidden sm:grid-cols-3">
-        {[
-          { href: PAGES.links, icon: Link2, title: "Manage links", text: "Search, edit and delete" },
-          { href: PAGES.analytics, icon: ChartColumn, title: "See analytics", text: "Clicks, referrers, devices" },
-          { href: PAGES.qrCodes, icon: QrCode, title: "Get QR codes", text: "Download a PNG for any link" },
-        ].map(({ href, icon: Icon, title, text }) => (
-          <AppLink
-            key={href}
-            href={href}
-            className={`${card} group flex items-center gap-3 px-4 py-3.5 transition-shadow hover:shadow-card-hover ${focusRing}`}
-          >
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-text" aria-hidden="true">
-              <Icon className="size-[18px]" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">{title}</span>
-              <span className="block truncate text-xs text-muted">{text}</span>
-            </span>
-            <ArrowRight className="size-4 text-muted transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-          </AppLink>
-        ))}
-      </nav>
     </div>
   );
 }
@@ -435,8 +481,8 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
 function Panel({ title, action, children }: { title: string; action: { href: string; label: string }; children: React.ReactNode }) {
   return (
     <section className={`${card} overflow-hidden`} aria-label={title}>
-      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-        <h2 className="text-[0.9375rem] font-semibold">{title}</h2>
+      <div className="flex items-center justify-between gap-3 border-b border-line py-3 pr-4 pl-5 sm:pl-6">
+        <h2 className="text-base font-bold tracking-[-0.01em]">{title}</h2>
         <AppLink href={action.href} className={button("ghost", "sm", "-mr-2 text-accent-text")}>
           {action.label}
           <ArrowRight />

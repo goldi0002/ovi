@@ -3,7 +3,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { ApiError, type OviApi, type ReportReason } from "../api";
 import { Spinner } from "../components/ui/primitives";
 import { AppLink, PAGES, useSearch } from "../router";
-import { button, card, container, errorBox, field, fieldError, focusRing, hint, input } from "../ui";
+import { button, card, container, errorBox, field, fieldError, focusRing, hint, input, pageTitle, textarea } from "../ui";
 import { usePageTitle } from "./common";
 
 export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
@@ -88,7 +88,7 @@ export function ReportPage({ api }: { api: OviApi }) {
     <main className={`${container} flex-1 py-8 sm:py-10`}>
       <form className={`${card} mx-auto grid max-w-xl gap-5 px-5 py-6 sm:px-6`} onSubmit={(e) => void submit(e)} noValidate>
         <div>
-          <h1 className="text-[1.625rem] leading-tight font-semibold tracking-[-0.02em]">Report a link</h1>
+          <h1 className={pageTitle}>Report a link</h1>
           <p className="mt-1 text-sm text-muted">
             Seen an Ovi link that tries to scam, infect or spam people? Tell us and the admin will review it. You don't need an account, and we don't store who you are.
           </p>
@@ -154,13 +154,13 @@ export function ReportPage({ api }: { api: OviApi }) {
           <textarea
             id={`${id}-details`}
             ref={detailsRef}
-            className={`${input} h-28 resize-y py-2`}
+            className={`${textarea} h-28`}
             value={details}
             onChange={(e) => setDetails(e.target.value)}
             aria-invalid={errors.details ? true : undefined}
             aria-describedby={`${id}-details-hint${errors.details ? ` ${id}-details-error` : ""}`}
           />
-          <span id={`${id}-details-hint`} className={`${hint} tabular-nums`}>
+          <span id={`${id}-details-hint`} className={`${hint}`}>
             {details.length}/{DETAILS_MAX}
           </span>
           {errors.details && (

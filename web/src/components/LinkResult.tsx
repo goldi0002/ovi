@@ -15,7 +15,7 @@ export function LinkResult({ link, signedIn, onDismiss }: { link: Link; signedIn
   const [styling, setStyling] = useState(false);
   return (
     <section
-      className={`${card} relative grid animate-sheet-in gap-5 overflow-hidden p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-6`}
+      className={`${card} relative grid animate-sheet-in gap-6 overflow-hidden p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-7 sm:pr-16`}
       aria-live="polite"
       aria-label="New short link"
     >
@@ -26,7 +26,7 @@ export function LinkResult({ link, signedIn, onDismiss }: { link: Link; signedIn
         </p>
         <div className="grid min-w-0 gap-1">
           <a
-            className="font-mono text-xl font-semibold tracking-[-0.02em] break-all text-accent-text underline-offset-4 hover:underline sm:text-2xl"
+            className="text-2xl leading-tight font-bold tracking-[-0.025em] break-all text-accent-text underline-offset-4 hover:underline sm:text-[2.25rem]"
             href={link.shortUrl}
             target="_blank"
             rel="noreferrer"
@@ -43,7 +43,7 @@ export function LinkResult({ link, signedIn, onDismiss }: { link: Link; signedIn
             <p className="text-xs text-muted">{link.maxClicks === 1 ? "One-time link: it opens once." : `Opens up to ${link.maxClicks.toLocaleString()} times.`}</p>
           )}
         </div>
-        <div className="mt-1 flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>:first-child]:col-span-2">
+        <div className="mt-1 flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>:first-child]:col-span-2 max-sm:[&>:nth-child(4):last-child]:col-span-2">
           <CopyButton text={link.shortUrl} primary size="md" />
           <a className={button("default", "md")} href={link.shortUrl} target="_blank" rel="noreferrer">
             <ExternalLink />
@@ -72,8 +72,8 @@ export function LinkResult({ link, signedIn, onDismiss }: { link: Link; signedIn
       </div>
 
       {/* Always on white, in both themes: scanners need dark modules on a light ground. */}
-      <div className="justify-self-start rounded-xl bg-white p-2 shadow-control sm:self-center">
-        <img className="size-28 sm:size-32" src={link.qrCodeUrl} alt={`QR code for ${link.shortUrl}`} width={128} height={128} />
+      <div className="justify-self-center rounded-xl bg-white p-2.5 shadow-control sm:self-center">
+        <img className="size-32 sm:size-36" src={link.qrCodeUrl} alt={`QR code for ${link.shortUrl}`} width={128} height={128} />
       </div>
 
       <button type="button" className={`${iconButton} absolute top-3 right-3`} onClick={onDismiss} aria-label="Dismiss" data-tip="Dismiss">

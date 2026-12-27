@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { OviApi, PublicBioPage } from "../api";
 import { EmptyState, Skeleton } from "../components/ui/primitives";
 import { AppLink, PAGES } from "../router";
-import { card, focusRing } from "../ui";
+import { focusRing } from "../ui";
 import { usePageTitle } from "./common";
 
 /** A link-in-bio page, as a visitor sees it. Every button goes through Ovi (/b/handle/id), which counts the click. */
@@ -42,7 +42,7 @@ export function BioPublicPage({ api, handle }: { api: OviApi; handle: string }) 
       ) : (
         <>
           <header className="grid gap-2 text-center">
-            <h1 className="text-2xl font-semibold tracking-tight text-balance">{page.title}</h1>
+            <h1 className="text-[2rem] leading-tight font-bold tracking-[-0.03em] text-balance font-stretch-[112%]">{page.title}</h1>
             {page.description && <p className="text-sm text-muted text-balance">{page.description}</p>}
           </header>
           <ul className="grid gap-3" aria-label="Links">
@@ -51,10 +51,10 @@ export function BioPublicPage({ api, handle }: { api: OviApi; handle: string }) 
                 <a
                   href={`/b/${encodeURIComponent(page.handle)}/${entry.id}`}
                   rel="nofollow noopener"
-                  className={`${card} flex min-h-14 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-hover ${focusRing}`}
+                  className={`flex min-h-16 items-center justify-between gap-3 rounded-full bg-surface px-7 py-3 shadow-card transition-shadow hover:shadow-card-hover ${focusRing}`}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-[0.9375rem] font-medium">{entry.label}</span>
+                    <span className="block truncate text-base font-semibold">{entry.label}</span>
                     <span className="block truncate text-xs text-muted">{entry.host}</span>
                   </span>
                   <ArrowUpRight className="size-4 shrink-0 text-muted" aria-hidden="true" />

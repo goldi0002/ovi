@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type Key
 import { ApiError, type Link, type OviApi } from "../api";
 import { MAX_BULK_URLS, bulkErrors, lineRange, parseBulkInput } from "../bulk";
 import { localInputToIso } from "../format";
-import { button, errorBox, field, fieldError, focusRing, hint, input } from "../ui";
+import { button, errorBox, field, fieldError, focusRing, hint, input, textarea } from "../ui";
 import { EmptyState, Spinner } from "./ui/primitives";
 
 /** The id of the textarea, so the results' Dismiss can return focus here. */
@@ -231,14 +231,14 @@ export function BulkShortenForm({ api, signedIn, onLogIn, onCreated, onUnauthori
           aria-describedby={describedBy}
           aria-invalid={lineErrors.length > 0 ? true : undefined}
           aria-keyshortcuts="Control+Enter Meta+Enter"
-          className={`${input} h-auto min-h-40 resize-y rounded-[10px] py-2.5 font-mono text-[0.8125rem] leading-relaxed`}
+          className={`${textarea} min-h-40 font-mono text-[0.8125rem] leading-relaxed`}
         />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
-          className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[0.8125rem] font-medium text-muted hover:text-ink ${focusRing}`}
+          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.8125rem] font-medium text-muted hover:text-ink ${focusRing}`}
           aria-expanded={showExpiry}
           aria-controls="bulk-expiry"
           onClick={() => setShowExpiry((v) => !v)}
@@ -246,12 +246,12 @@ export function BulkShortenForm({ api, signedIn, onLogIn, onCreated, onUnauthori
           Expiry
           <ChevronDown className={`size-3.5 transition-transform duration-200 ${showExpiry ? "rotate-180" : ""}`} aria-hidden="true" />
         </button>
-        <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-[0.8125rem] font-medium text-muted hover:text-ink has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-accent/35`}>
+        <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.8125rem] font-medium text-muted hover:text-ink has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-accent/35`}>
           <FileUp className="size-3.5" aria-hidden="true" />
           Upload CSV
           <input aria-describedby="bulk-csv-note" type="file" accept=".csv,text/csv,text/plain" className="sr-only" onChange={onFile} disabled={saving} />
         </label>
-        <span id="bulk-count" className={`ml-auto rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${over > 0 ? "bg-error-bg text-danger" : "bg-subtle text-muted"}`}>
+        <span id="bulk-count" className={`ml-auto rounded-full px-2 py-0.5 text-xs font-medium ${over > 0 ? "bg-error-bg text-danger" : "bg-subtle text-muted"}`}>
           {over > 0 ? overMessage : `${count} of ${MAX_BULK_URLS}`}
         </span>
         {over > 0 && (

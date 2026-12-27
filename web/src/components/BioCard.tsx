@@ -105,7 +105,7 @@ export function BioCard({ api, onUnauthorized }: { api: OviApi; onUnauthorized: 
                     {entry.url}
                   </p>
                 </div>
-                <p className="shrink-0 text-xs text-muted tabular-nums">
+                <p className="shrink-0 text-xs text-muted">
                   {entry.clicks} {entry.clicks === 1 ? "click" : "clicks"}
                 </p>
               </li>

@@ -45,5 +45,5 @@ Every route, who may call it and what it does. The [overview](index.md) explains
 | `GET` | `/` | public | The web UI, when it has been built into `wwwroot` |
 | `GET` | `/robots.txt`, `/sitemap.xml` | public | Built per request, so the URLs match whatever address answers. The sitemap lists `/`, `/qr-code-generator`, `/self-host`, `/utm-link-builder`, `/bitly-alternative`, `/url-shortener-api`, `/privacy` and `/terms` |
 | `GET` | `/favicon.ico`, `/og.png`, `/llms.txt` | public | The icon, the share image and a plain-text summary for AI assistants |
-| `GET` | `/link-password.css` | public | The small stylesheet of the password form (system colours, light and dark) |
+| `GET` | `/link-password.css` | public | The small stylesheet of the password form (Ovi's colours, light and dark) |
 | `GET` | `/openapi/v1.json`, `/swagger` | public | The OpenAPI document and its UI, only when `Swagger:Enabled` is on |

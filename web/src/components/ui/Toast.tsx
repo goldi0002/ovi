@@ -39,12 +39,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-live="polite"
         aria-label="Notifications"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] max-lg:bottom-16 sm:items-end"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] max-lg:bottom-20 sm:items-end"
       >
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto flex max-w-sm min-w-60 animate-toast-in items-center gap-2.5 rounded-xl bg-raised py-2 pr-2 pl-3.5 text-[0.8125rem] font-medium shadow-sheet"
+            className="pointer-events-auto flex max-w-sm min-w-60 animate-toast-in items-center gap-2.5 rounded-full bg-raised py-1.5 pr-1.5 pl-4 text-[0.8125rem] font-medium shadow-sheet"
           >
             {t.tone === "success" ? (
               <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />

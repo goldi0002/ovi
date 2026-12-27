@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AppLink, PAGES } from "../router";
-import { container, focusRing } from "../ui";
+import { container, focusRing, pageTitle } from "../ui";
 import { usePageTitle } from "./common";
 
 /** Where people reach whoever runs this copy of Ovi. A self-hosted copy changes this to its own address. */
@@ -27,7 +27,7 @@ function LegalDocument({ title, intro, sections, other }: { title: string; intro
   return (
     <main className={`${container} flex-1 py-8 sm:py-12`}>
       <article className="mx-auto max-w-2xl">
-        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2rem]">{title}</h1>
+        <h1 className={pageTitle}>{title}</h1>
         <p className="mt-1 text-sm text-muted">Last updated {UPDATED}</p>
         <p className="mt-5 text-base leading-relaxed">{intro}</p>
         {sections.map((section) => (

@@ -108,7 +108,7 @@ function QrGrid({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () => vo
 
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-subtle px-4 py-2 text-[0.8125rem]" role="region" aria-label="Selected QR codes">
-          <span className="mr-auto font-medium tabular-nums" aria-live="polite">
+          <span className="mr-auto font-medium" aria-live="polite">
             {selected.size} selected
             {tooMany && <span className="ml-2 font-normal text-muted">A sheet holds {MAX_SHEET_CODES}, so the first {MAX_SHEET_CODES} will print.</span>}
           </span>
@@ -140,11 +140,11 @@ function QrGrid({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () => vo
         />
       )}
 
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4" aria-label="QR codes">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(15.5rem,100%),1fr))] gap-4" aria-label="QR codes">
         {!data &&
           Array.from({ length: 8 }, (_, i) => (
             <li key={i} className={`${card} grid gap-3 p-4`}>
-              <Skeleton className="aspect-square w-full rounded-lg" />
+              <Skeleton className="aspect-square w-full rounded-xl" />
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-3 w-full" />
             </li>
@@ -153,7 +153,7 @@ function QrGrid({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () => vo
           <li key={link.code} className={`${card} group relative grid content-start gap-3 p-4 transition-shadow hover:shadow-card-hover`}>
             <input
               type="checkbox"
-              className="absolute top-2 left-2 z-10 size-5 rounded bg-surface accent-accent disabled:opacity-40"
+              className="absolute top-[1.375rem] left-[1.375rem] z-10 size-5 rounded bg-surface accent-accent disabled:opacity-40"
               aria-label={`Select /${link.code} for printing`}
               disabled={isExpired(link)}
               checked={selected.has(link.code)}
@@ -161,7 +161,7 @@ function QrGrid({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () => vo
             />
             {isExpired(link) ? (
               // The server stops serving a link's QR code once the link expires.
-              <div className="relative grid aspect-square place-items-center rounded-lg bg-subtle text-center">
+              <div className="relative grid aspect-square place-items-center rounded-xl bg-subtle text-center">
                 <span className="grid justify-items-center gap-2 px-4 text-xs text-muted">
                   <QrCode className="size-8 opacity-40" aria-hidden="true" />
                   The link has expired, so its QR code no longer works.
@@ -176,21 +176,21 @@ function QrGrid({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () => vo
                 href={link.qrCodeUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="block rounded-lg bg-white p-3 shadow-control"
+                className="block rounded-xl bg-white p-3 shadow-control"
                 aria-label={`Open the QR code for /${link.code}`}
               >
                 <img src={link.qrCodeUrl} alt="" loading="lazy" width={200} height={200} className="aspect-square w-full" />
               </a>
             )}
             <div className="min-w-0">
-              <p className="truncate font-mono text-[0.8125rem] font-semibold" title={link.shortUrl}>
+              <p className="truncate text-[0.9375rem] font-semibold" title={link.shortUrl}>
                 {displayUrl(link.shortUrl)}
               </p>
               <p className="truncate text-xs text-muted" title={link.url}>
                 {link.url}
               </p>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="-mr-1.5 flex items-center gap-0.5">
               {isExpired(link) ? (
                 <button type="button" className={button("default", "sm", "flex-1")} disabled>
                   <Download />

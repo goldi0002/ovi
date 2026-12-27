@@ -2,7 +2,7 @@ import { ArrowRight, ChevronDown, CircleAlert, ClipboardPaste, Link as LinkIcon,
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, MAX_CLICK_LIMIT, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, type Link, type OviApi } from "../api";
 import { isoToLocalInput, localInputToIso, parseClickLimit } from "../format";
-import { button, errorBox, field, focusRing, hint, input } from "../ui";
+import { button, errorBox, field, focusRing, hint, input, inputLarge } from "../ui";
 import { EMPTY_UTM, hasUtm, UTM_FIELDS, withUtm, type UtmKey, type UtmValues } from "../utm";
 import { BulkShortenForm } from "./BulkShortenForm";
 import { TagInput } from "./TagInput";
@@ -26,6 +26,8 @@ interface Props {
   /** A bulk batch was created, in input order. */
   onBulkCreated: (links: Link[]) => void;
   onUnauthorized: () => void;
+  /** Told the URL as it is typed (the home page's hero shows it). */
+  onUrlChange?: (url: string) => void;
 }
 
 /** The link another app shared to Ovi (the manifest's share target sends ?url= and ?text=), if there is one. */
@@ -43,7 +45,7 @@ function anonymousMaxExpiry(days: number): string {
 /** The longest destination the server accepts. Keep in step with LinkRules.MaxUrlLength (the server also checks the normalised form). */
 const MAX_URL_LENGTH = 2048;
 
-export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, onCreated, onBulkCreated, onUnauthorized }: Props) {
+export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, onCreated, onBulkCreated, onUnauthorized, onUrlChange }: Props) {
   const [mode, setMode] = useState<Mode>("one");
   const [bulkBusy, setBulkBusy] = useState(false);
   const onBusyChange = useCallback((busy: boolean) => setBulkBusy(busy), []);
@@ -68,6 +70,8 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   useEffect(() => {
     if (window.location.hash === "#shorten") urlRef.current?.focus();
   }, []);
+
+  useEffect(() => onUrlChange?.(url), [url, onUrlChange]);
 
   async function pasteFromClipboard() {
     try {
@@ -128,7 +132,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
 
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
         <SegmentedControl
           label="How many links"
           options={MODES}
@@ -137,32 +141,6 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
           disabled={!ready || bulkBusy}
           className="max-sm:flex max-sm:w-full max-sm:[&>button]:flex-1"
         />
-        {mode === "one" && (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <button
-              type="button"
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink ${focusRing}`}
-              aria-expanded={showUtm}
-              aria-controls="shorten-utm"
-              onClick={() => setShowUtm((v) => !v)}
-            >
-              <Tags className="size-3.5" aria-hidden="true" />
-              Campaign tags
-              <ChevronDown className={`size-3.5 transition-transform duration-200 ${showUtm ? "rotate-180" : ""}`} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink ${focusRing}`}
-              aria-expanded={showOptions}
-              aria-controls="shorten-options"
-              onClick={() => setShowOptions((v) => !v)}
-            >
-              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-              Code, expiry, click limit, password and tags
-              <ChevronDown className={`size-3.5 transition-transform duration-200 ${showOptions ? "rotate-180" : ""}`} aria-hidden="true" />
-            </button>
-          </div>
-        )}
       </div>
 
       <div hidden={mode !== "many"}>
@@ -178,10 +156,10 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
 
       <div hidden={mode !== "one"}>
         <form id="shorten" onSubmit={submit} aria-label="Create a short link" className="grid gap-3">
-          <div className="flex gap-2 max-sm:flex-col">
+          <div className="flex gap-2.5 max-sm:flex-col">
             <label className="relative min-w-0 flex-1">
               <span className="sr-only">Long URL</span>
-              <LinkIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-placeholder" aria-hidden="true" />
+              <LinkIcon className="pointer-events-none absolute top-1/2 left-5 size-[18px] -translate-y-1/2 text-placeholder" aria-hidden="true" />
               <input
                 ref={urlRef}
                 type="url"
@@ -193,12 +171,12 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
                 onChange={(e) => setUrl(e.target.value)}
                 required
                 maxLength={2048}
-                className={`${input} h-11 rounded-[10px] pl-10 text-[0.9375rem] text-ellipsis ${canPaste && !url ? "pr-[5.5rem]" : ""}`}
+                className={`${inputLarge} text-ellipsis ${canPaste && !url ? "pr-[6.5rem]" : ""}`}
               />
               {canPaste && !url && (
                 <button
                   type="button"
-                  className={`absolute top-1/2 right-1.5 inline-flex h-8 -translate-y-1/2 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] font-medium text-accent-text hover:bg-accent-soft ${focusRing}`}
+                  className={`absolute top-1/2 right-2 inline-flex h-10 -translate-y-1/2 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium text-accent-text hover:bg-accent-soft ${focusRing}`}
                   onClick={() => void pasteFromClipboard()}
                 >
                   <ClipboardPaste className="size-3.5" aria-hidden="true" />
@@ -206,7 +184,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
                 </button>
               )}
             </label>
-            <button className={button("primary", "lg", "min-w-36")} type="submit" disabled={saving}>
+            <button className={button("primary", "lg", "h-14 min-w-44 text-base")} type="submit" disabled={saving}>
               {saving ? (
                 <>
                   <Spinner />
@@ -221,11 +199,36 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
             </button>
           </div>
 
+          <div className="-mx-3 -my-1 flex flex-wrap items-center gap-x-1">
+            <button
+              type="button"
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-left text-[0.8125rem] font-medium text-muted transition-colors hover:bg-hover hover:text-ink max-sm:py-2.5 ${focusRing}`}
+              aria-expanded={showUtm}
+              aria-controls="shorten-utm"
+              onClick={() => setShowUtm((v) => !v)}
+            >
+              <Tags className="size-3.5" aria-hidden="true" />
+              Campaign tags
+              <ChevronDown className={`size-3.5 transition-transform duration-200 ${showUtm ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-left text-[0.8125rem] font-medium text-muted transition-colors hover:bg-hover hover:text-ink max-sm:py-2.5 ${focusRing}`}
+              aria-expanded={showOptions}
+              aria-controls="shorten-options"
+              onClick={() => setShowOptions((v) => !v)}
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+              Code, expiry, click limit, password and tags
+              <ChevronDown className={`size-3.5 transition-transform duration-200 ${showOptions ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+          </div>
+
           {showUtm && (
-            <fieldset id="shorten-utm" className="grid animate-pop-in gap-3 rounded-xl bg-subtle/70 p-3.5">
+            <fieldset id="shorten-utm" className="grid animate-pop-in gap-4 rounded-xl bg-subtle/60 p-4 sm:p-5">
               <legend className="sr-only">Campaign tags</legend>
               <p className={hint}>Adds UTM parameters to the destination, so your analytics can tell where visitors came from. Empty fields are skipped.</p>
-              <div className="grid grid-cols-3 gap-3 max-md:grid-cols-2 max-sm:grid-cols-1">
+              <div className="grid grid-cols-3 gap-4 max-md:grid-cols-2 max-sm:grid-cols-1">
                 {UTM_FIELDS.map(({ key, label, placeholder }) => (
                   <label key={key} className={field}>
                     <span>
@@ -253,13 +256,13 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
           )}
 
           {showOptions && (
-            <div id="shorten-options" className="grid animate-pop-in grid-cols-2 gap-3 rounded-xl bg-subtle/70 p-3.5 max-sm:grid-cols-1">
+            <div id="shorten-options" className="grid animate-pop-in grid-cols-2 gap-4 rounded-xl bg-subtle/60 p-4 sm:p-5 max-sm:grid-cols-1">
               <label className={field}>
                 <span>
                   Custom code <span className="font-normal text-muted">(optional)</span>
                 </span>
-                <span className={`flex min-w-0 items-center rounded-lg shadow-field ${signedIn ? "bg-field" : "bg-subtle"} focus-within:shadow-[inset_0_0_0_1px_var(--color-accent)] focus-within:ring-[3px] focus-within:ring-accent/25`}>
-                  <span className="pl-3 text-sm font-normal text-muted select-none" aria-hidden="true">
+                <span className={`flex min-w-0 items-center rounded-full shadow-field ${signedIn ? "bg-field" : "bg-subtle"} focus-within:shadow-[inset_0_0_0_1.5px_var(--color-accent)] focus-within:ring-[3px] focus-within:ring-accent/25`}>
+                  <span className="pl-4 text-sm font-normal text-muted select-none" aria-hidden="true">
                     /
                   </span>
                   <input
@@ -274,7 +277,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
                     maxLength={32}
                     autoComplete="off"
                     spellCheck={false}
-                    className="h-9 w-full min-w-0 bg-transparent pr-3 pl-0.5 text-sm font-normal text-ink outline-none placeholder:text-placeholder disabled:cursor-not-allowed disabled:text-muted"
+                    className="h-10 w-full min-w-0 rounded-r-full bg-transparent pr-4 pl-0.5 text-sm max-sm:text-base pointer-coarse:h-11 font-normal text-ink outline-none placeholder:text-placeholder disabled:cursor-not-allowed disabled:text-muted"
                   />
                 </span>
                 {signedIn ? (
@@ -317,7 +320,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
                   onChange={(e) => setMaxClicks(e.target.value)}
                   disabled={!signedIn}
                   aria-describedby="max-clicks-hint"
-                  className={`${input} font-normal disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted`}
+                  className={`${input} font-normal`}
                 />
                 <span id="max-clicks-hint" className={hint}>
                   {signedIn ? "1 makes a one-time link. Link previews and bots don't use it up." : "Sign in to limit how many times a link opens."}
@@ -336,7 +339,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
                   maxLength={MAX_PASSWORD_LENGTH}
                   autoComplete="new-password"
                   aria-describedby="password-hint"
-                  className={`${input} font-normal disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted`}
+                  className={`${input} font-normal`}
                 />
                 <span id="password-hint" className={hint}>
                   {signedIn

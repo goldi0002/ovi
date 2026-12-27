@@ -124,19 +124,19 @@ function Analytics({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () =>
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)]">
       <aside className={`${card} overflow-hidden lg:sticky lg:top-6`} aria-label="Choose a link">
         {/* On smaller screens the list folds away behind the chosen link. */}
         <button
           type="button"
-          className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left lg:hidden ${focusRing}`}
+          className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-left lg:hidden ${focusRing}`}
           aria-expanded={pickerOpen}
           aria-controls="analytics-links"
           onClick={() => setPickerOpen((v) => !v)}
         >
           <span className="min-w-0">
             <span className="block text-xs text-muted">Showing</span>
-            <span className="block truncate font-mono text-sm font-semibold">{selected ? `/${selected.code}` : "Choose a link"}</span>
+            <span className="block truncate text-base font-semibold">{selected ? `/${selected.code}` : "Choose a link"}</span>
           </span>
           <ChevronDown className={`size-4 shrink-0 text-muted transition-transform ${pickerOpen ? "rotate-180" : ""}`} aria-hidden="true" />
         </button>
@@ -160,19 +160,19 @@ function Analytics({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () =>
                   <li key={link.code}>
                     <button
                       type="button"
-                      className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors ${focusRing} ${
+                      className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${focusRing} ${
                         on ? "bg-accent-soft" : "hover:bg-hover"
                       }`}
                       aria-current={on ? "true" : undefined}
                       onClick={() => choose(link)}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className={`block truncate font-mono text-[0.8125rem] font-semibold ${on ? "text-accent-text" : isExpired(link) ? "text-muted" : ""}`}>
+                        <span className={`block truncate text-sm font-semibold ${on ? "text-accent-text" : isExpired(link) ? "text-muted" : ""}`}>
                           /{link.code}
                         </span>
                         <span className="block truncate text-xs text-muted">{displayUrl(link.url)}</span>
                       </span>
-                      <span className="shrink-0 text-xs font-medium text-muted tabular-nums" aria-label={`${link.clicks} clicks`}>
+                      <span className="shrink-0 text-xs font-medium text-muted" aria-label={`${link.clicks} clicks`}>
                         {numbers.format(link.clicks)}
                       </span>
                     </button>
@@ -192,10 +192,10 @@ function Analytics({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () =>
       <section className={`${card} min-w-0 p-5 sm:p-6`} aria-label="Link analytics">
         {selected ? (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold tracking-[-0.01em]">
-                  <span className="truncate font-mono">/{selected.code}</span>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold tracking-[-0.02em]">
+                  <span className="truncate">/{selected.code}</span>
                   <Status link={selected} />
                 </h2>
                 <p className="mt-1 truncate text-[0.8125rem] text-muted" title={selected.url}>

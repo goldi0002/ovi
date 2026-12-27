@@ -42,10 +42,10 @@ export function MoreLinks({ className = "" }: { className?: string }) {
 
 function Guide({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
   return (
-    <main className={`${container} flex-1 py-8 sm:py-12`}>
-      <article className="mx-auto max-w-2xl">
-        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-balance sm:text-[2.25rem]">{title}</h1>
-        <p className="mt-3 text-base leading-relaxed text-muted sm:text-[1.0625rem]">{intro}</p>
+    <main className={`${container} flex-1 py-10 sm:py-16`}>
+      <article className="mx-auto max-w-3xl">
+        <h1 className="text-[2rem] leading-[1.06] font-bold tracking-[-0.03em] text-balance font-stretch-[114%] sm:text-[3rem]">{title}</h1>
+        <p className="mt-4 text-base leading-relaxed text-pretty text-muted sm:text-lg">{intro}</p>
         {children}
         <MoreLinks className="mt-12 border-t border-line pt-5" />
         <LegalLinks className="mt-2" />
@@ -57,15 +57,15 @@ function Guide({ title, intro, children }: { title: string; intro: string; child
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-10">
-      <h2 className="text-lg font-semibold tracking-[-0.01em]">{title}</h2>
-      <div className="mt-2 grid gap-3 text-[0.9375rem] leading-relaxed text-muted [&_strong]:font-semibold [&_strong]:text-ink">{children}</div>
+      <h2 className="text-xl font-bold tracking-[-0.02em]">{title}</h2>
+      <div className="mt-2 grid max-w-[70ch] gap-3 text-base leading-relaxed text-muted [&_strong]:font-semibold [&_strong]:text-ink">{children}</div>
     </section>
   );
 }
 
 function Code({ children }: { children: string }) {
   return (
-    <pre className="overflow-x-auto rounded-lg bg-subtle p-4 text-[0.8125rem] leading-relaxed text-ink">
+    <pre className="overflow-x-auto rounded-xl bg-subtle p-4 sm:p-5 text-[0.8125rem] leading-relaxed text-ink">
       <code>{children}</code>
     </pre>
   );
@@ -92,7 +92,7 @@ export function QrCodeGeneratorPage({ api, signedIn, anonymousLinkDays, onLogIn,
       intro="Paste a URL and get a QR code you can download as a PNG, in a second, without an account. Then style it with your colours and logo and download an SVG. The code points to a short link, so it stays simple to scan."
     >
       <div className="mt-8 grid gap-4">
-        <section className={`${card} p-4 sm:p-5`} aria-label="Make a QR code">
+        <section className={`${card} p-4 sm:p-6`} aria-label="Make a QR code">
           <ShortenCard
             api={api}
             signedIn={signedIn}
