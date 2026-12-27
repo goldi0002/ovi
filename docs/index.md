@@ -26,7 +26,7 @@ The admin dashboard: totals, clicks over the last 14 days, top links, and tabs f
 
 Two short tours with no sound, on a phone-sized and a desktop-sized screen, in light and dark mode: shortening a link, searching and sorting, click stats with a range picker and CSV export, and styling a QR code. Select a clip for the full-quality MP4.
 
-| Desktop (46 s) | Phone (32 s) |
+| Desktop (46 s) | Phone (33 s) |
 |---|---|
 | <a href="demo/ovi-desktop.mp4"><img src="demo/ovi-desktop.gif" alt="A silent tour of Ovi on a desktop screen: shorten a link, copy it, search and sort My Links, pick a stats range and export a CSV, style a QR code, and switch to dark mode" width="560"></a> | <a href="demo/ovi-mobile.mp4"><img src="demo/ovi-mobile.gif" alt="A silent tour of Ovi on a phone: shorten a link, My Links with search and sort, click stats, the QR code generator page, and dark mode" width="220"></a> |
 

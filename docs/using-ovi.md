@@ -3,7 +3,7 @@
 The web app is served by the API itself at `/`, so there's one address and no CORS setup.
 
 - A cobalt and navy design taken from Ovi's logo, in light and dark mode. Signed in, a sidebar (a floating tab bar on phones and tablets) links to Dashboard, My Links, Analytics, QR Codes and Report a link, plus Admin for admins. Dialogs open as sheets. It works from 320px phones to large monitors, and long URLs and codes are cut off or wrapped instead of stretching the page.
-- The home page is the shortener. Above it, a sample long URL runs off the edge of the screen next to its short version; paste your own link and it shows that instead, with how many characters you save. Below it are the main features and common questions.
+- The home page is the shortener. Above it, a sample long URL is shown above its short version; paste your own link and it shows that instead, with how many characters you save. Below it are the main features and common questions.
 - Anyone can paste a URL and press **Shorten URL**, no account needed. Those links get a random code and expire after 30 days.
 - **Sign in** with Google or GitHub. The first sign-in creates the account, so there's no separate sign-up. Signed-in users can pick a custom code, an expiry (or none) and a click limit, and see their links and stats.
 - The admin can choose **Admin? Use an API key** in the Sign in dialog. The key is kept for the browser tab, or on the device with **Remember on this device**, and gives access to every link.

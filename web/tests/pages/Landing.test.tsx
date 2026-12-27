@@ -30,6 +30,13 @@ describe("Landing page", () => {
     expect(container.querySelector("h1")).toHaveTextContent("Make any link short enough to share.");
   });
 
+  it("keeps the long URL inside the page, on two lines at most", async () => {
+    await renderHome();
+    const long = screen.getByText(/^https:\/\/www\.northfieldmuseum\.org/);
+    expect(long).toHaveClass("line-clamp-2", "break-all");
+    expect(long).not.toHaveClass("whitespace-nowrap");
+  });
+
   it("doesn't claim a saving when the URL is already short", async () => {
     await renderHome();
     await userEvent.type(screen.getByLabelText("Long URL"), "https://a.co");
