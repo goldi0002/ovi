@@ -4,9 +4,9 @@ Every behaviour change comes with tests, and a test is never skipped, deleted or
 
 | Suite | Tools | Size | Run it |
 |---|---|---|---|
-| Backend (`tests/Ovi.Api.Tests`) | MSTest, `WebApplicationFactory`, Testcontainers (real Postgres) | 612 tests (13 of them run the CLI against the real API) | `dotnet test` |
+| Backend (`tests/Ovi.Api.Tests`) | MSTest, `WebApplicationFactory`, Testcontainers (real Postgres) | 869 tests (13 of them run the CLI against the real API) | `dotnet test` |
 | Command line (`tests/Ovi.Cli.Tests`) | MSTest with a fake HTTP server, no Docker | 92 tests | `dotnet test tests/Ovi.Cli.Tests` |
-| Web UI (`web/tests`) | Vitest, Testing Library, jsdom | 357 tests in 32 files | `cd web && npm test` |
+| Web UI (`web/tests`) | Vitest, Testing Library, jsdom | 386 tests in 34 files | `cd web && npm test` |
 
 ## Backend
 
@@ -29,6 +29,7 @@ The tests drive the real app in memory and talk to a real Postgres started with 
 | Safe Browsing | `SafeBrowsingTests`, `SafeBrowsingAttributeTests` |
 | Security and hardening (headers, CSRF, rate limits, validation) | `HardeningTests`, `SecurityFixTests` |
 | Web UI serving, sitemap, robots | `WebUiTests` |
+| Share cards, page titles, `HEAD` requests | `SharingTests` |
 | Deployment (public URL, Swagger, keep-alive, database URLs) | `DeploymentTests`, `KeepAliveTests`, `DatabaseConfigTests` |
 | Docs match the code | `DocsTests` (see [Documentation](documentation.md)) |
 

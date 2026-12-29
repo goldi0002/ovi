@@ -67,6 +67,9 @@ await using (var migrationDb = new AppDbContext(new DbContextOptionsBuilder<AppD
 }
 
 if (behindProxy) app.UseForwardedHeaders();
+app.UseOviHeadRequests();
+// Called here, not left to the default place at the very start, so that it sees the method the line above settled on.
+app.UseRouting();
 // Baseline headers on every response (the UI's HTML adds a Content-Security-Policy on top).
 app.Use((ctx, next) =>
 {

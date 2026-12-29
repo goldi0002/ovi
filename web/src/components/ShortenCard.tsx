@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { ApiError, MAX_CLICK_LIMIT, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, type Link, type OviApi } from "../api";
 import { isoToLocalInput, localInputToIso, parseClickLimit } from "../format";
 import { button, errorBox, field, focusRing, hint, input, inputLarge } from "../ui";
+import { completeUrl, looksLikeUrl } from "../url";
 import { EMPTY_UTM, hasUtm, UTM_FIELDS, withUtm, type UtmKey, type UtmValues } from "../utm";
 import { BulkShortenForm } from "./BulkShortenForm";
 import { TagInput } from "./TagInput";
@@ -28,6 +29,8 @@ interface Props {
   onUnauthorized: () => void;
   /** Told the URL as it is typed (the home page's hero shows it). */
   onUrlChange?: (url: string) => void;
+  /** Starts with the campaign tags unfolded, for the page that is about them. */
+  openCampaignTags?: boolean;
 }
 
 /** The link another app shared to Ovi (the manifest's share target sends ?url= and ?text=), if there is one. */
@@ -45,14 +48,14 @@ function anonymousMaxExpiry(days: number): string {
 /** The longest destination the server accepts. Keep in step with LinkRules.MaxUrlLength (the server also checks the normalised form). */
 const MAX_URL_LENGTH = 2048;
 
-export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, onCreated, onBulkCreated, onUnauthorized, onUrlChange }: Props) {
+export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, onCreated, onBulkCreated, onUnauthorized, onUrlChange, openCampaignTags = false }: Props) {
   const [mode, setMode] = useState<Mode>("one");
   const [bulkBusy, setBulkBusy] = useState(false);
   const onBusyChange = useCallback((busy: boolean) => setBulkBusy(busy), []);
   const [url, setUrl] = useState(() => sharedUrl(window.location.search));
   const [canPaste] = useState(() => typeof navigator.clipboard?.readText === "function");
   const [showOptions, setShowOptions] = useState(false);
-  const [showUtm, setShowUtm] = useState(false);
+  const [showUtm, setShowUtm] = useState(openCampaignTags);
   const [utm, setUtm] = useState<UtmValues>(EMPTY_UTM);
   const [customCode, setCustomCode] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
@@ -63,6 +66,7 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   // Tags belong to an account; the admin API key has none, so the server would refuse them.
   const canTag = signedIn && !api.isAdmin;
   const [error, setError] = useState<string | null>(null);
+  const [urlError, setUrlError] = useState(false);
   const [saving, setSaving] = useState(false);
   // Options that still count while the panel is folded away, so a typed password or tag is never a surprise.
   const optionsSet = signedIn ? [customCode.trim(), expiresAt, maxClicks.trim(), password, canTag && tags.length > 0].filter(Boolean).length : expiresAt ? 1 : 0;
@@ -88,13 +92,20 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setUrlError(false);
+    if (!looksLikeUrl(url)) {
+      setUrlError(true);
+      setError("That doesn't look like a web address. Try something like example.com/page.");
+      urlRef.current?.focus();
+      return;
+    }
     // Text left in the tag field that can't be a tag: let the person fix it rather than shorten without it.
     if (showOptions && canTag && tagDraftPending) {
       document.getElementById("shorten-tags")?.focus();
       return;
     }
     const tagged = showUtm && hasUtm(utm);
-    const destination = tagged ? withUtm(url, utm) : url.trim();
+    const destination = tagged ? withUtm(completeUrl(url), utm) : completeUrl(url);
     // Only when tags were added; otherwise the server's own message is the one to show.
     if (tagged && destination.length > MAX_URL_LENGTH) {
       setError(`That link is ${destination.length} characters with the campaign tags added. The limit is ${MAX_URL_LENGTH}.`);
@@ -163,13 +174,21 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
               <LinkIcon className="pointer-events-none absolute top-1/2 left-5 size-[18px] -translate-y-1/2 text-placeholder" aria-hidden="true" />
               <input
                 ref={urlRef}
-                type="url"
+                // Not type="url": browsers refuse "example.com" there, and completeUrl adds what is missing.
+                type="text"
                 inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
                 autoComplete="off"
                 spellCheck={false}
                 placeholder="Paste a long link"
                 value={url}
-                onChange={(e) => setUrl(e.target.value)}
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  setUrlError(false);
+                }}
+                aria-invalid={urlError ? true : undefined}
+                aria-describedby={urlError ? "shorten-error" : undefined}
                 required
                 maxLength={2048}
                 className={`${inputLarge} text-ellipsis ${canPaste && !url ? "pr-[6.5rem]" : ""}`}
@@ -363,14 +382,14 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
               </div>
               {hasUtm(utm) && url.trim() && (
                 <p className={`${hint} break-all`}>
-                  Will shorten: <span className="font-mono text-ink">{withUtm(url, utm)}</span>
+                  Will shorten: <span className="font-mono text-ink">{withUtm(completeUrl(url), utm)}</span>
                 </p>
               )}
             </fieldset>
           )}
 
           {error && (
-            <p className={`${errorBox} flex items-start gap-2`} role="alert">
+            <p id="shorten-error" className={`${errorBox} flex items-start gap-2`} role="alert">
               <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
               <span>{error}</span>
             </p>

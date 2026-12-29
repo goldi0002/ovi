@@ -76,70 +76,78 @@
               "Personal API keys",
               "Open source (AGPL-3.0) and self-hostable with Docker Compose"
             ],
-            "isPartOf": { "@id": "#website" }
+            "isPartOf": {
+              "@id": "#website"
+            }
+          }
+        ]
+      }
+    </script>
+    <!-- On the home page only: the server drops this block (by its id) from the other pages. -->
+    <script type="application/ld+json" id="faq-data">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "@id": "#faq",
+        "isPartOf": {
+          "@id": "#website"
+        },
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Do I need an account to shorten a link?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Paste any URL on the home page and press Shorten URL. Links made without an account get a random code and expire after 30 days."
+            }
           },
           {
-            "@type": "FAQPage",
-            "@id": "#faq",
-            "isPartOf": { "@id": "#website" },
-            "mainEntity": [
-              {
-                "@type": "Question",
-                "name": "Do I need an account to shorten a link?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "No. Paste any URL on the home page and press Shorten URL. Links made without an account get a random code and expire after 30 days."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "How long do links last?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "30 days for links made without an account. After signing in you can set your own expiry date, or leave it empty to keep the link for good."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Can I choose my own short code?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Yes, once you sign in with Google or GitHub. Codes are 3 to 32 letters, digits, hyphens or underscores."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Can I shorten many links at once?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Yes, once you sign in. Choose Many links, paste up to 25 URLs, one per line, and shorten them in one go. To choose a custom code or expiry for each link, upload a CSV with the columns url, code and expires_at. If any line is wrong, nothing is shortened and each bad line is listed so you can fix it. You can copy all the new links at once or download them as a CSV file."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "What do the click stats show?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Clicks per day for the last 7, 30 or 90 days, the site each click came from, and the device and browser used. Only the time, the referring site, the device and the browser are stored — never IP addresses or full user agents."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Can I run Ovi myself?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Yes. Ovi is one container plus a database, so Docker Compose runs it in a couple of minutes on a server or a Raspberry Pi. The steps are at getovi.link/self-host."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Is Ovi open source?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Yes. Ovi is free software under the AGPL-3.0 licence. Its source code is at github.com/goldi0002/ovi, and anyone can run their own copy."
-                }
-              }
-            ]
+            "@type": "Question",
+            "name": "How long do links last?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "30 days for links made without an account. After signing in you can set your own expiry date, or leave it empty to keep the link for good."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I choose my own short code?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes, once you sign in with Google or GitHub. Codes are 3 to 32 letters, digits, hyphens or underscores."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I shorten many links at once?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes, once you sign in. Choose Many links, paste up to 25 URLs, one per line, and shorten them in one go. To choose a custom code or expiry for each link, upload a CSV with the columns url, code and expires_at. If any line is wrong, nothing is shortened and each bad line is listed so you can fix it. You can copy all the new links at once or download them as a CSV file."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What do the click stats show?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Clicks per day for the last 7, 30 or 90 days, the site each click came from, and the device and browser used. Only the time, the referring site, the device and the browser are stored — never IP addresses or full user agents."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I run Ovi myself?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Ovi is one container plus a database, so Docker Compose runs it in a couple of minutes on a server or a Raspberry Pi. The steps are at getovi.link/self-host."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Ovi open source?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Ovi is free software under the AGPL-3.0 licence. Its source code is at github.com/goldi0002/ovi, and anyone can run their own copy."
+            }
           }
         ]
       }

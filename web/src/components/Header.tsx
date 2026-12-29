@@ -210,5 +210,12 @@ export function Brand({ href }: { href?: string }) {
 
 /** Ovi's mark: an O cut by the slash of a short link, on its cobalt tile (the same drawing as the app icon). */
 export function BrandMark({ className = "size-8" }: { className?: string }) {
-  return <img src="/favicon.svg" alt="" width={64} height={64} className={`brand-mark shrink-0 ${className}`} aria-hidden="true" />;
+  // Drawn here, not loaded as an image, so the tile takes the hero's colour and disappears into it in both themes.
+  return (
+    <svg viewBox="0 0 64 64" className={`brand-mark shrink-0 ${className}`} aria-hidden="true">
+      <rect width="64" height="64" rx="15" className="fill-hero" />
+      <path className="fill-on-hero" d="M37.48 14.53A20.5 20.5 0 0 0 20.89 51.78L25.63 41.15A9 9 0 0 1 32.75 25.16Z" />
+      <path className="fill-hero-cyan" d="M43.11 12.22A20.5 20.5 0 0 1 26.52 49.47L31.25 38.84A9 9 0 0 0 38.37 22.85Z" />
+    </svg>
+  );
 }

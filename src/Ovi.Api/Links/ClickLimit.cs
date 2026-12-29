@@ -13,7 +13,7 @@ namespace Ovi.Api.Links;
 /// <item>Every redirect to a person uses one, whether or not it is recorded as a click: repeats within the dedupe window
 /// and visits past the click-recording caps still reveal the destination, so they still count.</item>
 /// <item>Bots and link previews (Slack, iMessage, WhatsApp, curl and the like, as <see cref="ClientInfo"/> tells them
-/// apart) are refused with 403 and use nothing. If they were redirected, a chat app unfurling a one-time link would
+/// apart, and anything that asks with HEAD) are refused with 403 and use nothing. If they were redirected, a chat app unfurling a one-time link would
 /// use it up before the recipient clicked; if they were redirected for free, anyone could skip the limit by sending a
 /// bot's User-Agent.</item>
 /// <item>Browser prefetches and prerenders (<c>Sec-Purpose</c> or <c>Purpose</c> saying prefetch) are refused the

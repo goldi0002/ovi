@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import type { OviApi, PublicBioPage } from "../api";
 import { EmptyState, Skeleton } from "../components/ui/primitives";
 import { AppLink, PAGES } from "../router";
-import { focusRing } from "../ui";
+import { button, focusRing } from "../ui";
 import { usePageTitle } from "./common";
 
 /** A link-in-bio page, as a visitor sees it. Every button goes through Ovi (/b/handle/id), which counts the click. */
 export function BioPublicPage({ api, handle }: { api: OviApi; handle: string }) {
   const [page, setPage] = useState<PublicBioPage | "missing" | "failed" | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -20,17 +21,28 @@ export function BioPublicPage({ api, handle }: { api: OviApi; handle: string }) 
     return () => {
       current = false;
     };
-  }, [api, handle]);
+  }, [api, handle, attempt]);
 
-  usePageTitle(typeof page === "object" && page ? page.title : null);
+  usePageTitle(page === "missing" ? "No page here" : typeof page === "object" && page ? page.title : null);
 
   if (page === "missing" || page === "failed")
     return (
       <main className="mx-auto w-full max-w-lg flex-1 px-4 py-16">
         <EmptyState
-          heading
+          heading="h1"
           title={page === "missing" ? "No page here" : "Couldn't load this page"}
-          description={page === "missing" ? "This address has no page. It may have been removed." : "Try again in a moment."}
+          description={page === "missing" ? "This address has no page. It may have been removed, or the address has a typo." : "Check your connection and try again."}
+          action={
+            page === "missing" ? (
+              <AppLink href={PAGES.home} className={button("primary", "md")}>
+                Make a short link
+              </AppLink>
+            ) : (
+              <button type="button" className={button("primary", "md")} onClick={() => setAttempt((n) => n + 1)}>
+                Try again
+              </button>
+            )
+          }
         />
       </main>
     );

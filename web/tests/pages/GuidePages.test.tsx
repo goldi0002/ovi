@@ -65,7 +65,8 @@ describe("UTM link builder page", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Free UTM link builder" })).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe("UTM link builder · Ovi"));
     await user.type(screen.getByPlaceholderText("Paste a long link"), "https://example.com/page");
-    await user.click(screen.getByRole("button", { name: /Campaign tags/ }));
+    // The tags are what this page is about, so they start unfolded.
+    expect(screen.getByRole("button", { name: /Campaign tags/ })).toHaveAttribute("aria-expanded", "true");
     await user.type(screen.getByLabelText(/^Source/), "newsletter");
     expect(screen.getByText(/utm_source=newsletter/)).toBeInTheDocument();
   });
@@ -112,6 +113,9 @@ describe("API docs page", () => {
       expect(screen.getByRole("heading", { level: 2, name: heading })).toBeInTheDocument();
     expect(screen.getByText(/curl -X POST .*\/api\/links/)).toHaveTextContent(window.location.origin);
     expect(screen.getAllByText(/X-Api-Key: \$OVI_KEY/).length).toBeGreaterThan(0);
+    // Long commands are broken over lines that still paste into a shell as one command.
+    expect(screen.getByText(/curl -X POST .*\/api\/links/).textContent).toMatch(/\/api\/links \\\n  -H .* \\\n  -d /);
+    expect(screen.getAllByRole("button", { name: "Copy this code" })).toHaveLength(document.querySelectorAll("pre").length);
   });
 
   it("asks a visitor to sign in to make a key, and sends a signed-in user to their profile", async () => {

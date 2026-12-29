@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Ovi.Api.Data;
@@ -89,7 +90,7 @@ public static class BioEndpoints
                 return DeadLinkPage.Respond(http, DeadLinkState.Disabled,
                     Results.Problem(statusCode: StatusCodes.Status410Gone, title: "This link has been disabled."));
 
-            var (device, _) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
+            var device = ClientInfo.DeviceOf(request);
             // Entry ids share the recorder with link ids, so they go in as negative numbers (link ids are never negative).
             if (recorder.ShouldRecord(ClientKey.For(request.HttpContext.Connection.RemoteIpAddress), -entry.Id, device))
             {
@@ -246,6 +247,18 @@ public static class BioEndpoints
         ReservedHandles.Contains(handle) || !CodeGenerator.IsValidCustomCode(handle) ||
         (config["Links:ReservedBioHandles"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Contains(handle, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>What a link preview or a reader without JavaScript gets of a page, or null when there is no such page.</summary>
+    internal static async Task<PageMeta?> ShareMetaAsync(AppDbContext db, string handle)
+    {
+        if (!CodeGenerator.IsValidCode(handle) || await FindPublicAsync(db, handle) is not { } page) return null;
+        // Everything here is the owner's own text, so all of it is encoded.
+        var links = string.Concat(page.Entries.Select(e =>
+            $"<li><a href=\"/b/{WebUtility.HtmlEncode(page.Handle)}/{e.Id}\" rel=\"nofollow noopener\">{WebUtility.HtmlEncode(e.Label)}</a></li>"));
+        var description = string.IsNullOrWhiteSpace(page.Description) ? $"Links from {page.Title}, on one page." : page.Description;
+        return new PageMeta(page.Title, description,
+            $"<h1>{WebUtility.HtmlEncode(page.Title)}</h1><p>{WebUtility.HtmlEncode(description)}</p><ul>{links}</ul>");
+    }
 
     private static async Task<BioPage?> FindPublicAsync(AppDbContext db, string handle)
     {

@@ -106,10 +106,10 @@ export function EmptyState({
   action?: ReactNode;
   /** Without the card, when it sits inside one already. */
   plain?: boolean;
-  /** Make the title a heading (h2), when the panel is the page's content. */
-  heading?: boolean;
+  /** Make the title a heading when the panel is the page's content: h2, or "h1" when the page has no other. */
+  heading?: boolean | "h1";
 }) {
-  const Title = heading ? "h2" : "p";
+  const Title = heading === "h1" ? "h1" : heading ? "h2" : "p";
   return (
     <div className={`${plain ? "" : card} grid justify-items-center gap-1.5 px-6 py-14 text-center`}>
       {icon && (

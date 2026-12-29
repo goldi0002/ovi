@@ -23,10 +23,13 @@ export function LinksPage({ api, state, onLogIn, onUnauthorized }: Props) {
         title="My Links"
         description="Search, edit and follow every link you've made."
         actions={
-          <AppLink href={`${PAGES.home}#shorten`} className={button("primary", "md")}>
-            <Plus />
-            New link
-          </AppLink>
+          // Signed out, Sign in is the one thing to do here.
+          state === "signedOut" ? undefined : (
+            <AppLink href={`${PAGES.home}#shorten`} className={button("primary", "md")}>
+              <Plus />
+              New link
+            </AppLink>
+          )
         }
       />
 

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type Key
 import { ApiError, type Link, type OviApi } from "../api";
 import { MAX_BULK_URLS, bulkErrors, lineRange, parseBulkInput } from "../bulk";
 import { localInputToIso } from "../format";
+import { completeUrl } from "../url";
 import { button, errorBox, field, fieldError, focusRing, hint, input, textarea } from "../ui";
 import { EmptyState, Spinner } from "./ui/primitives";
 
@@ -99,10 +100,10 @@ export function BulkShortenForm({ api, signedIn, onLogIn, onCreated, onUnauthori
       const links = await api.createMany(
         parsed.csv
           ? {
-              items: sent.map((l) => ({ url: l.url, customCode: l.code, expiresAt: l.expiresAt })),
+              items: sent.map((l) => ({ url: completeUrl(l.url), customCode: l.code, expiresAt: l.expiresAt })),
               expiresAt: batchExpiry,
             }
-          : { urls: sent.map((l) => l.url), expiresAt: batchExpiry },
+          : { urls: sent.map((l) => completeUrl(l.url)), expiresAt: batchExpiry },
       );
       setText("");
       setExpiresAt("");
