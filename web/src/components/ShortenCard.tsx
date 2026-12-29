@@ -64,6 +64,8 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
   const canTag = signedIn && !api.isAdmin;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Options that still count while the panel is folded away, so a typed password or tag is never a surprise.
+  const optionsSet = signedIn ? [customCode.trim(), expiresAt, maxClicks.trim(), password, canTag && tags.length > 0].filter(Boolean).length : expiresAt ? 1 : 0;
   const urlRef = useRef<HTMLInputElement>(null);
 
   // Arriving at /#shorten (the "New link" buttons) puts the cursor in the box.
@@ -102,13 +104,12 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
     try {
       const link = await api.create({
         url: destination,
-        customCode: (showOptions && signedIn && customCode.trim()) || undefined,
-        expiresAt: showOptions ? localInputToIso(expiresAt) : undefined,
-        maxClicks: showOptions && signedIn ? parseClickLimit(maxClicks) : undefined,
-        // Sent even when the options are folded away: a typed password must never be dropped silently, or the
-        // link would be open while its maker believes it is protected.
+        // Every option is sent even when the panel is folded away: dropping one silently would make a different link
+        // from the one its maker set up (an open one, in the case of a password).
+        customCode: (signedIn && customCode.trim()) || undefined,
+        expiresAt: localInputToIso(expiresAt),
+        maxClicks: signedIn ? parseClickLimit(maxClicks) : undefined,
         password: (signedIn && password) || undefined,
-        // Like the password, tags are sent even when the options are folded away, so they are never dropped silently.
         tags: canTag && tags.length > 0 ? tags : undefined,
       });
       setUrl("");
@@ -203,6 +204,18 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
             <button
               type="button"
               className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-left text-[0.8125rem] font-medium text-muted transition-colors hover:bg-hover hover:text-ink max-sm:py-2.5 ${focusRing}`}
+              aria-expanded={showOptions}
+              aria-controls="shorten-options"
+              onClick={() => setShowOptions((v) => !v)}
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+              Link options{" "}
+              {optionsSet > 0 && !showOptions && <span className="rounded-full bg-accent-soft px-2 text-xs leading-5 text-accent-text">{optionsSet} set</span>}
+              <ChevronDown className={`size-3.5 transition-transform duration-200 ${showOptions ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-left text-[0.8125rem] font-medium text-muted transition-colors hover:bg-hover hover:text-ink max-sm:py-2.5 ${focusRing}`}
               aria-expanded={showUtm}
               aria-controls="shorten-utm"
               onClick={() => setShowUtm((v) => !v)}
@@ -211,18 +224,119 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
               Campaign tags
               <ChevronDown className={`size-3.5 transition-transform duration-200 ${showUtm ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-left text-[0.8125rem] font-medium text-muted transition-colors hover:bg-hover hover:text-ink max-sm:py-2.5 ${focusRing}`}
-              aria-expanded={showOptions}
-              aria-controls="shorten-options"
-              onClick={() => setShowOptions((v) => !v)}
-            >
-              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-              Code, expiry, click limit, password and tags
-              <ChevronDown className={`size-3.5 transition-transform duration-200 ${showOptions ? "rotate-180" : ""}`} aria-hidden="true" />
-            </button>
           </div>
+
+          {showOptions && (
+            <div id="shorten-options" className="grid animate-pop-in grid-cols-2 gap-4 rounded-xl bg-subtle/60 p-4 sm:p-5 max-sm:grid-cols-1">
+              {signedIn && (
+                <label className={field}>
+                  <span>
+                    Custom code <span className="font-normal text-muted">(optional)</span>
+                  </span>
+                  <span className={`flex min-w-0 items-center rounded-full shadow-field bg-field focus-within:shadow-[inset_0_0_0_1.5px_var(--color-accent)] focus-within:ring-[3px] focus-within:ring-accent/25`}>
+                    <span className="pl-4 text-sm font-normal text-muted select-none" aria-hidden="true">
+                      /
+                    </span>
+                    <input
+                      type="text"
+                      placeholder="my-link"
+                      value={customCode}
+                      onChange={(e) => setCustomCode(e.target.value)}
+                      pattern="[A-Za-z0-9_\-]{3,32}"
+                      aria-describedby="custom-code-hint"
+                      title="3–32 letters, digits, - or _"
+                      maxLength={32}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="h-10 w-full min-w-0 rounded-r-full bg-transparent pr-4 pl-0.5 text-sm max-sm:text-base pointer-coarse:h-11 font-normal text-ink outline-none placeholder:text-placeholder"
+                    />
+                  </span>
+                  <span id="custom-code-hint" className={hint}>
+                    3–32 letters, digits, hyphens or underscores.
+                  </span>
+                </label>
+              )}
+              <label className={field}>
+                <span>
+                  Expires <span className="font-normal text-muted">(optional)</span>
+                </span>
+                <input
+                  type="datetime-local"
+                  value={expiresAt}
+                  onChange={(e) => setExpiresAt(e.target.value)}
+                  max={signedIn ? undefined : anonymousMaxExpiry(anonymousLinkDays)}
+                  aria-describedby="expires-hint"
+                  className={`${input} font-normal`}
+                />
+                <span id="expires-hint" className={hint}>
+                  {signedIn ? "Leave empty to keep the link for good." : `At most ${anonymousLinkDays} days without an account.`}
+                </span>
+              </label>
+              {signedIn ? (
+                <>
+                  <label className={field}>
+                    <span>
+                      Click limit <span className="font-normal text-muted">(optional)</span>
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={String(MAX_CLICK_LIMIT).length + 2}
+                      placeholder="No limit"
+                      value={maxClicks}
+                      onChange={(e) => setMaxClicks(e.target.value)}
+                      aria-describedby="max-clicks-hint"
+                      className={`${input} font-normal`}
+                    />
+                    <span id="max-clicks-hint" className={hint}>
+                      1 makes a one-time link. Link previews and bots don't use it up.
+                    </span>
+                  </label>
+                  <label className={field}>
+                    <span>
+                      Password <span className="font-normal text-muted">(optional)</span>
+                    </span>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      minLength={MIN_PASSWORD_LENGTH}
+                      maxLength={MAX_PASSWORD_LENGTH}
+                      autoComplete="new-password"
+                      aria-describedby="password-hint"
+                      className={`${input} font-normal`}
+                    />
+                    <span id="password-hint" className={hint}>
+                      {`Visitors must enter it before they are sent on. ${MIN_PASSWORD_LENGTH}–${MAX_PASSWORD_LENGTH} characters.`}
+                    </span>
+                  </label>
+                  <div className={`${field} col-span-2 max-sm:col-span-1`}>
+                    <label htmlFor="shorten-tags">
+                      Tags <span className="font-normal text-muted">(optional)</span>
+                    </label>
+                    {canTag ? (
+                      <TagInput id="shorten-tags" tags={tags} onChange={setTags} onPendingChange={setTagDraftPending} />
+                    ) : (
+                      <>
+                        <input id="shorten-tags" type="text" disabled aria-describedby="shorten-tags-note" className={`${input} font-normal`} />
+                        <span id="shorten-tags-note" className={hint}>
+                          The admin key has no account to tag links for.
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <p className="self-center text-[0.8125rem] leading-relaxed text-muted">
+                  <button type="button" className={`cursor-pointer rounded font-medium text-accent-text underline-offset-2 hover:underline ${focusRing}`} onClick={onLogIn}>
+                    Sign in
+                  </button>{" "}
+                  to choose your own code, limit clicks, set a password and add tags.
+                </p>
+              )}
+            </div>
+          )}
 
           {showUtm && (
             <fieldset id="shorten-utm" className="grid animate-pop-in gap-4 rounded-xl bg-subtle/60 p-4 sm:p-5">
@@ -255,116 +369,6 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
             </fieldset>
           )}
 
-          {showOptions && (
-            <div id="shorten-options" className="grid animate-pop-in grid-cols-2 gap-4 rounded-xl bg-subtle/60 p-4 sm:p-5 max-sm:grid-cols-1">
-              <label className={field}>
-                <span>
-                  Custom code <span className="font-normal text-muted">(optional)</span>
-                </span>
-                <span className={`flex min-w-0 items-center rounded-full shadow-field ${signedIn ? "bg-field" : "bg-subtle"} focus-within:shadow-[inset_0_0_0_1.5px_var(--color-accent)] focus-within:ring-[3px] focus-within:ring-accent/25`}>
-                  <span className="pl-4 text-sm font-normal text-muted select-none" aria-hidden="true">
-                    /
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="my-link"
-                    value={customCode}
-                    onChange={(e) => setCustomCode(e.target.value)}
-                    pattern="[A-Za-z0-9_\-]{3,32}"
-                    disabled={!signedIn}
-                    aria-describedby={signedIn ? "custom-code-hint" : "custom-code-note"}
-                    title="3–32 letters, digits, - or _"
-                    maxLength={32}
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="h-10 w-full min-w-0 rounded-r-full bg-transparent pr-4 pl-0.5 text-sm max-sm:text-base pointer-coarse:h-11 font-normal text-ink outline-none placeholder:text-placeholder disabled:cursor-not-allowed disabled:text-muted"
-                  />
-                </span>
-                {signedIn ? (
-                  <span id="custom-code-hint" className={hint}>
-                    3–32 letters, digits, hyphens or underscores.
-                  </span>
-                ) : (
-                  <span id="custom-code-note" className={hint}>
-                    Sign in to choose your own code.
-                  </span>
-                )}
-              </label>
-              <label className={field}>
-                <span>
-                  Expires <span className="font-normal text-muted">(optional)</span>
-                </span>
-                <input
-                  type="datetime-local"
-                  value={expiresAt}
-                  onChange={(e) => setExpiresAt(e.target.value)}
-                  max={signedIn ? undefined : anonymousMaxExpiry(anonymousLinkDays)}
-                  aria-describedby="expires-hint"
-                  className={`${input} font-normal`}
-                />
-                <span id="expires-hint" className={hint}>
-                  {signedIn ? "Leave empty to keep the link for good." : `At most ${anonymousLinkDays} days without an account.`}
-                </span>
-              </label>
-              <label className={field}>
-                <span>
-                  Click limit <span className="font-normal text-muted">(optional)</span>
-                </span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={String(MAX_CLICK_LIMIT).length + 2}
-                  placeholder="No limit"
-                  value={maxClicks}
-                  onChange={(e) => setMaxClicks(e.target.value)}
-                  disabled={!signedIn}
-                  aria-describedby="max-clicks-hint"
-                  className={`${input} font-normal`}
-                />
-                <span id="max-clicks-hint" className={hint}>
-                  {signedIn ? "1 makes a one-time link. Link previews and bots don't use it up." : "Sign in to limit how many times a link opens."}
-                </span>
-              </label>
-              <label className={field}>
-                <span>
-                  Password <span className="font-normal text-muted">(optional)</span>
-                </span>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={!signedIn}
-                  minLength={MIN_PASSWORD_LENGTH}
-                  maxLength={MAX_PASSWORD_LENGTH}
-                  autoComplete="new-password"
-                  aria-describedby="password-hint"
-                  className={`${input} font-normal`}
-                />
-                <span id="password-hint" className={hint}>
-                  {signedIn
-                    ? `Visitors must enter it before they are sent on. ${MIN_PASSWORD_LENGTH}–${MAX_PASSWORD_LENGTH} characters.`
-                    : "Sign in to protect a link with a password."}
-                </span>
-              </label>
-              <div className={`${field} col-span-2 max-sm:col-span-1`}>
-                <label htmlFor="shorten-tags">
-                  Tags <span className="font-normal text-muted">(optional)</span>
-                </label>
-                {canTag ? (
-                  <TagInput id="shorten-tags" tags={tags} onChange={setTags} onPendingChange={setTagDraftPending} />
-                ) : (
-                  <>
-                    <input id="shorten-tags" type="text" disabled aria-describedby="shorten-tags-note" className={`${input} font-normal`} />
-                    <span id="shorten-tags-note" className={hint}>
-                      {signedIn ? "The admin key has no account to tag links for." : "Sign in to tag your links and filter by tag on My Links."}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-
           {error && (
             <p className={`${errorBox} flex items-start gap-2`} role="alert">
               <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
@@ -374,11 +378,11 @@ export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, 
 
           {!signedIn && (
             <p className="text-[0.8125rem] text-muted">
-              Free, no account needed. Links last {anonymousLinkDays} days.{" "}
+              Links last {anonymousLinkDays} days without an account.{" "}
               <button type="button" className={`cursor-pointer rounded font-medium text-accent-text hover:underline underline-offset-2 ${focusRing}`} onClick={onLogIn}>
                 Sign in
               </button>{" "}
-              to keep them, choose your own codes and see clicks.
+              to keep them and see their clicks.
             </p>
           )}
         </form>

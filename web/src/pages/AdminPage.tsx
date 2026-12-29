@@ -148,9 +148,9 @@ function Overview({ data, error }: { data: AdminOverview | null; error: string |
 
   return (
     <section className="grid gap-4" aria-label="Overview">
-      <dl className="grid grid-cols-3 gap-4 max-md:grid-cols-2 max-sm:gap-3">
+      <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-line shadow-card max-md:grid-cols-2">
         {tiles.map(([label, value, icon]) => (
-          <StatTile key={label} label={label} icon={icon} value={numbers.format(value)} />
+          <StatTile plain key={label} label={label} icon={icon} value={numbers.format(value)} />
         ))}
       </dl>
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 max-lg:grid-cols-1">

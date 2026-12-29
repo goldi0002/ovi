@@ -63,7 +63,7 @@ export const errorBox = "rounded-xl bg-error-bg px-4 py-2.5 text-[0.8125rem] tex
 
 /** Behind a sheet: a light dim with a blur, and the sheet sits a little above centre. */
 export const backdrop =
-  "fixed inset-0 z-40 grid items-start justify-items-center overflow-y-auto bg-backdrop p-4 pt-[10vh] backdrop-blur-[2px] animate-fade-in max-sm:items-end max-sm:p-0 max-sm:pt-10";
+  "fixed inset-0 z-40 grid items-start justify-items-center overflow-y-auto overscroll-contain bg-backdrop p-4 pt-[10vh] backdrop-blur-[2px] animate-fade-in max-sm:items-end max-sm:p-0 max-sm:pt-10";
 
 /** A dialog panel; on phones it rises from the bottom edge. */
 export const sheet = "rounded-2xl bg-raised shadow-sheet animate-sheet-in max-sm:rounded-b-none max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]";

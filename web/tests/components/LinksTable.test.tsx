@@ -29,6 +29,26 @@ const rowCodes = () =>
     .getAllByRole("link", { name: /^\// })
     .map((a) => a.textContent);
 
+describe("LinksTable row", () => {
+  it("groups big numbers and keeps opening, the QR code and deleting in a menu", async () => {
+    fakeApi({ user: null, links: [link({ code: "big", clicks: 12345 }), link({ code: "old", expiresAt: "2020-01-01T00:00:00Z" })] });
+    const user = userEvent.setup();
+    render(<LinksTable api={new OviApi("good-key")} onUnauthorized={() => {}} />);
+    expect(await screen.findByText(new Intl.NumberFormat().format(12345))).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "More actions for /big" }));
+    expect(screen.getByRole("menuitem", { name: "Open /big" })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "QR code for /big" })).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("menuitem", { name: "Delete /big" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "More actions for /big" })).toHaveFocus();
+
+    // An expired link has no QR code to open.
+    await user.click(screen.getByRole("button", { name: "More actions for /old" }));
+    expect(screen.queryByRole("menuitem", { name: /QR code/ })).not.toBeInTheDocument();
+  });
+});
+
 describe("LinksTable search and filter", () => {
   it("searches after a pause in typing, with one request for the whole term", async () => {
     const { fetchMock } = fakeApi({

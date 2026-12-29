@@ -122,7 +122,6 @@ export function CreatePanel({
           onUrlChange={onUrlChange}
         />
       </section>
-      {!created && !bulk && <InstallBanner />}
       {created && <LinkResult link={created} signedIn={signedIn} onDismiss={() => setCreated(null)} />}
       {created && !signedIn && <SignInNote anonymousLinkDays={anonymousLinkDays} onLogIn={onLogIn} />}
       {bulk && <BulkResult links={bulk} onDismiss={dismissBulk} />}
@@ -135,14 +134,14 @@ export function CreatePanel({
 function Hero({ url }: { url: string }) {
   return (
     <div className="on-hero -mt-px overflow-hidden">
-      <div className={`${container} pt-8 pb-32 sm:pt-14 sm:pb-40 lg:pt-16`}>
-        <h1 className="max-w-[19ch] text-[clamp(2.25rem,6.6vw,5.5rem)] leading-[1.02] font-bold tracking-[-0.04em] text-balance font-stretch-[116%]">
+      <div className={`${container} pt-8 pb-32 sm:pt-10 sm:pb-36 lg:pt-12`}>
+        <h1 className="max-w-[19ch] text-[clamp(2.25rem,5.6vw,4.75rem)] leading-[1.02] font-bold tracking-[-0.04em] text-balance font-stretch-[116%]">
           Make any link short enough to share.
         </h1>
-        <p className="mt-4 max-w-2xl text-base leading-relaxed text-pretty text-muted sm:mt-6 sm:text-xl">
+        <p className="mt-4 max-w-2xl text-base leading-relaxed text-pretty text-muted sm:mt-5 sm:text-xl">
           Get a short link and a QR code in a second. No account needed.
         </p>
-        <div className="mt-7 sm:mt-10">
+        <div className="mt-7 sm:mt-8">
           <UrlRunway url={url} />
         </div>
       </div>
@@ -169,6 +168,9 @@ function LandingDetails() {
             <SampleCode />
           </li>
         </ul>
+        <div className="mt-4 lg:mt-5">
+          <InstallBanner />
+        </div>
         <Faq />
       </div>
       <footer className="border-t border-line bg-surface">
@@ -385,7 +387,16 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
             label="Active links"
             loading={loading}
             value={summary && numbers.format(summary.active)}
-            note={summary && (summary.expiringSoon > 0 ? `${numbers.format(summary.expiringSoon)} expire within a week` : "Working right now")}
+            note={
+              summary &&
+              (summary.expiringSoon > 0 ? (
+                <NoteLink href={`${PAGES.links}?status=active&sort=expiring`}>
+                  {numbers.format(summary.expiringSoon)} {summary.expiringSoon === 1 ? "expires" : "expire"} within a week
+                </NoteLink>
+              ) : (
+                "Working right now"
+              ))
+            }
           />
           <StatTile
             plain
@@ -393,7 +404,7 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
             label="Expired links"
             loading={loading}
             value={summary && numbers.format(summary.expired)}
-            note="No longer redirect"
+            note={summary && (summary.expired > 0 ? <NoteLink href={`${PAGES.links}?status=expired`}>See expired links</NoteLink> : "None so far")}
           />
         </dl>
       </section>
@@ -474,7 +485,18 @@ function Dashboard({ api, version, onUnauthorized }: { api: OviApi; version: num
           </Panel>
         </div>
       )}
+
+      <InstallBanner />
     </div>
+  );
+}
+
+/** A tile's note that opens the links it counts. */
+function NoteLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <AppLink href={href} className={`rounded font-medium text-accent-text underline-offset-2 hover:underline ${focusRing}`}>
+      {children}
+    </AppLink>
   );
 }
 

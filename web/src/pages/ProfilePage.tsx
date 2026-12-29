@@ -1,4 +1,4 @@
-import { CalendarDays, ChartColumn, Link2, LogIn, MousePointerClick } from "lucide-react";
+import { Link2, LogIn, MousePointerClick, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, type OviApi, type Profile } from "../api";
 import { AccountDataCard } from "../components/AccountDataCard";
@@ -8,8 +8,8 @@ import { GitHubIcon, GoogleIcon } from "../components/ProviderIcons";
 import { Avatar, Badge, EmptyState, PageHeader, Skeleton, StatTile } from "../components/ui/primitives";
 import { formatDateTime, formatRelative } from "../format";
 import { useToast } from "../components/ui/Toast";
-import { AppLink, navigate, PAGES } from "../router";
-import { button, card, container, errorBox } from "../ui";
+import { navigate, PAGES } from "../router";
+import { card, container, errorBox } from "../ui";
 import { SignedOutPanel, usePageTitle } from "./common";
 
 const numbers = new Intl.NumberFormat();
@@ -79,7 +79,8 @@ function ProfileView({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () 
 
   return (
     <div className="grid gap-6">
-      <section className={`${card} flex flex-wrap items-center gap-4 p-5 sm:p-6`} aria-label="Account">
+      <section className={card} aria-label="Account">
+        <div className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
         {loading ? (
           <>
             <Skeleton className="size-14 rounded-full" />
@@ -104,23 +105,12 @@ function ProfileView({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () 
             </span>
           </>
         )}
-      </section>
-
-      <dl className="grid grid-cols-3 gap-4 max-sm:gap-2.5">
-        <StatTile compact label="Links" icon={<Link2 />} loading={loading} value={numbers.format(profile?.links ?? 0)} />
-        <StatTile compact label="Active links" icon={<ChartColumn />} loading={loading} value={numbers.format(profile?.activeLinks ?? 0)} note="Not expired" />
-        <StatTile compact label="Total clicks" icon={<MousePointerClick />} loading={loading} value={numbers.format(profile?.totalClicks ?? 0)} />
-      </dl>
-
-      <section className={`${card} grid gap-3 p-5 sm:p-6`} aria-label="Dates">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <CalendarDays className="size-4 text-muted" aria-hidden="true" />
-          Dates
-        </h2>
+        </div>
+        <div className="grid gap-3 border-t border-line px-5 py-4 sm:px-6">
         {loading ? (
-          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-5 w-64" />
         ) : (
-          <dl className="grid gap-1 text-sm">
+          <dl className="flex flex-wrap gap-x-8 gap-y-1 text-sm">
             <div className="flex flex-wrap gap-x-2">
               <dt className="text-muted">Member since</dt>
               <dd>
@@ -136,24 +126,20 @@ function ProfileView({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () 
           </dl>
         )}
         <p className="text-xs text-muted">Your name and email come from {loading ? "your sign-in provider" : provider}. Change them there and they update the next time you sign in.</p>
+        </div>
       </section>
+
+      <dl className="grid grid-cols-3 gap-4 max-sm:gap-2.5">
+        <StatTile compact label="Links" icon={<Link2 />} loading={loading} value={numbers.format(profile?.links ?? 0)} />
+        <StatTile compact label="Active links" icon={<ShieldCheck />} loading={loading} value={numbers.format(profile?.activeLinks ?? 0)} />
+        <StatTile compact label="Total clicks" icon={<MousePointerClick />} loading={loading} value={numbers.format(profile?.totalClicks ?? 0)} />
+      </dl>
 
       <BioCard api={api} onUnauthorized={onUnauthorized} />
 
       <ApiKeysCard api={api} onUnauthorized={onUnauthorized} />
 
       <AccountDataCard api={api} onDeleted={onDeleted} onUnauthorized={onUnauthorized} />
-
-      <div className="flex flex-wrap gap-2">
-        <AppLink href={PAGES.links} className={button("default", "md", "max-sm:w-full")}>
-          <Link2 />
-          My Links
-        </AppLink>
-        <AppLink href={PAGES.analytics} className={button("default", "md", "max-sm:w-full")}>
-          <ChartColumn />
-          Analytics
-        </AppLink>
-      </div>
     </div>
   );
 }

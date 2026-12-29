@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { ApiError, OviApi, loginUrl, type Provider } from "../api";
 import { button, errorBox, field, focusRing, input } from "../ui";
 import { BrandMark } from "./Header";
-import { LegalLinks } from "../pages/LegalPage";
+import { PAGES } from "../router";
 import { GitHubIcon, GoogleIcon } from "./ProviderIcons";
 import { Dialog } from "./ui/Dialog";
 import { Spinner } from "./ui/primitives";
@@ -22,6 +22,8 @@ interface Props {
   onCancel: () => void;
 }
 
+const legalLink = `rounded font-medium text-ink underline underline-offset-2 hover:text-accent-text ${focusRing}`;
+
 /** Sign in or sign up with Google or GitHub (the first sign-in creates the account), or, for the admin, an API key. */
 export function LoginDialog({ providers, returnTo, onApiKey, onCancel }: Props) {
   const [mode, setMode] = useState<"providers" | "apiKey">("providers");
@@ -30,7 +32,7 @@ export function LoginDialog({ providers, returnTo, onApiKey, onCancel }: Props) 
     <Dialog
       size="sm"
       onClose={onCancel}
-      icon={<BrandMark className="mb-4 size-10 rounded-[11px]" />}
+      icon={<BrandMark className="mb-4 size-10" />}
       title={mode === "providers" ? "Sign in or sign up" : "Admin sign-in"}
       description={
         mode === "providers"
@@ -70,10 +72,17 @@ export function LoginDialog({ providers, returnTo, onApiKey, onCancel }: Props) 
             <KeyRound className="size-3.5" aria-hidden="true" />
             Admin? Use an API key
           </button>
-          <div className="grid justify-items-center gap-1 text-center text-xs text-muted">
-            <p>By continuing you agree to our terms and privacy policy.</p>
-            <LegalLinks newTab />
-          </div>
+          <p className="text-center text-xs text-muted">
+            By continuing you agree to the{" "}
+            <a className={legalLink} href={PAGES.terms} target="_blank" rel="noreferrer">
+              terms
+            </a>{" "}
+            and{" "}
+            <a className={legalLink} href={PAGES.privacy} target="_blank" rel="noreferrer">
+              privacy policy
+            </a>
+            .
+          </p>
         </>
       ) : (
         <ApiKeyForm onApiKey={onApiKey} onBack={() => setMode("providers")} />

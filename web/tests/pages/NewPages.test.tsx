@@ -35,7 +35,8 @@ describe("Dashboard", () => {
     expect(tile(overview, "Total clicks")).toHaveTextContent("45");
     expect(tile(overview, "Active links")).toHaveTextContent("2");
     expect(tile(overview, "Expired links")).toHaveTextContent("1");
-    expect(within(overview).getByText("1 expire within a week")).toBeInTheDocument();
+    expect(within(overview).getByRole("link", { name: "1 expires within a week" })).toHaveAttribute("href", "/links?status=active&sort=expiring");
+    expect(within(overview).getByRole("link", { name: "See expired links" })).toHaveAttribute("href", "/links?status=expired");
 
     // Recent: newest first, as the server lists them. Top: most clicked first.
     const recent = screen.getByRole("region", { name: "Recent links" });

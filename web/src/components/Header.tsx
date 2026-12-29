@@ -208,7 +208,7 @@ export function Brand({ href }: { href?: string }) {
   );
 }
 
-/** Ovi's mark: the gradient link on its navy tile (the same image as the app icon). */
+/** Ovi's mark: an O cut by the slash of a short link, on its cobalt tile (the same drawing as the app icon). */
 export function BrandMark({ className = "size-8" }: { className?: string }) {
-  return <img src="/icons/icon-192.png" alt="" width={192} height={192} className={`shrink-0 rounded-[9px] ${className}`} aria-hidden="true" />;
+  return <img src="/favicon.svg" alt="" width={64} height={64} className={`brand-mark shrink-0 ${className}`} aria-hidden="true" />;
 }

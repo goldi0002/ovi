@@ -21,7 +21,7 @@ import { ReportPage } from "./pages/ReportPage";
 import { useOnline } from "./pwa";
 import { PAGES, bioHandle, scrollAfterNavigation, usePath } from "./router";
 import { clearApiKey, loadApiKey, saveApiKey } from "./storage";
-import { container, errorBox } from "./ui";
+import { button, container, errorBox } from "./ui";
 
 /** A sign-in that didn't work lands on /?login=failed (or =blocked); read and drop the flag. */
 function takeLoginFlag(): string | null {
@@ -180,6 +180,10 @@ function OviApp() {
 
   return (
     <>
+      {/* A button, not a #link: the address is the router's. */}
+      <button type="button" className={button("primary", "md", "fixed top-3 left-3 z-50 not-focus:sr-only")} onClick={() => document.getElementById("content")?.focus()}>
+        Skip to content
+      </button>
       <div className="min-h-dvh">
         <Header
           path={path}
@@ -214,7 +218,7 @@ function OviApp() {
             </div>
           )}
 
-          <div key={path} className="flex flex-1 animate-page-in flex-col">
+          <div key={path} id="content" tabIndex={-1} className="flex flex-1 outline-none animate-page-in flex-col">
             {page}
           </div>
         </div>

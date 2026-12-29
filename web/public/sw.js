@@ -2,7 +2,7 @@
 // It caches only the app's own files: never API answers, sign-in pages or short-link redirects,
 // so nothing private is stored and a short link always goes through the server.
 // The page list must match WebUiSetup.Pages and PAGES in src/router.tsx (a test checks it).
-const CACHE = "ovi-shell-v1";
+const CACHE = "ovi-shell-v2";
 const SHELL = "/shell";
 const PAGES = ["/", "/links", "/links/analytics", "/links/qr-codes", "/admin", "/report", "/profile", "/privacy", "/terms", "/qr-code-generator", "/self-host", "/utm-link-builder", "/bitly-alternative", "/url-shortener-api"];
 const STATIC = ["/theme.js", "/favicon.svg", "/favicon.ico", "/manifest.webmanifest"];

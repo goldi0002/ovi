@@ -117,7 +117,7 @@ export function LinkStatsView({
       {current && (
         // Keep the previous numbers on screen, dimmed, while a new range loads.
         <div className={`grid gap-5 transition-opacity ${loading ? "opacity-55" : ""}`} aria-busy={loading}>
-          <dl className="grid grid-cols-3 gap-3 max-sm:grid-cols-2">
+          <dl className="grid grid-cols-[1fr_1fr_1.3fr] gap-3 max-sm:grid-cols-2">
             <div className={tile}>
               <dt className={tileLabel}>Clicks, last {current.days} days</dt>
               <dd className={tileValue}>{numbers.format(current.clicksInRange)}</dd>
@@ -128,7 +128,7 @@ export function LinkStatsView({
             </div>
             <div className={`${tile} max-sm:col-span-2`}>
               <dt className={tileLabel}>Top referrer</dt>
-              <dd className="mt-1.5 truncate text-lg leading-8 font-semibold" title={topReferrer?.name}>
+              <dd className="mt-1.5 line-clamp-2 text-base leading-tight font-semibold break-words sm:min-h-8 sm:content-center" title={topReferrer?.name}>
                 {topReferrer ? topReferrer.name : "—"}
               </dd>
             </div>
@@ -156,7 +156,7 @@ export function LinkStatsView({
 function StatsSkeleton() {
   return (
     <div className="grid gap-5" aria-label="Loading stats" role="status">
-      <div className="grid grid-cols-3 gap-3 max-sm:grid-cols-2">
+      <div className="grid grid-cols-[1fr_1fr_1.3fr] gap-3 max-sm:grid-cols-2">
         {[0, 1, 2].map((i) => (
           <div key={i} className={`${tile} grid gap-2.5 ${i === 2 ? "max-sm:col-span-2" : ""}`}>
             <Skeleton className="h-3.5 w-24" />

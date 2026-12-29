@@ -25,7 +25,7 @@ export function QrCodesPage({ api, state, onLogIn, onUnauthorized }: Props) {
   usePageTitle("QR Codes");
   return (
     <main className={`${container} flex-1 py-8 sm:py-10`}>
-      <PageHeader title="QR Codes" description="Each short link has a QR code. Download it as a PNG for print, slides or packaging, or restyle it with your colours and logo." />
+      <PageHeader title="QR Codes" description="Download a code for print or slides, or style it with your colours and logo. Tick several to print them on one sheet." />
       {state === "loading" ? null : state === "signedIn" ? (
         <QrGrid api={api} onUnauthorized={onUnauthorized} />
       ) : (
@@ -140,7 +140,7 @@ function QrGrid({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () => vo
         />
       )}
 
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(15.5rem,100%),1fr))] gap-4" aria-label="QR codes">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(15.5rem,100%),1fr))] gap-4 max-sm:gap-3" aria-label="QR codes">
         {!data &&
           Array.from({ length: 8 }, (_, i) => (
             <li key={i} className={`${card} grid gap-3 p-4`}>
@@ -150,23 +150,15 @@ function QrGrid({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () => vo
             </li>
           ))}
         {data?.items.map((link) => (
-          <li key={link.code} className={`${card} group relative grid content-start gap-3 p-4 transition-shadow hover:shadow-card-hover`}>
-            <input
-              type="checkbox"
-              className="absolute top-[1.375rem] left-[1.375rem] z-10 size-5 rounded bg-surface accent-accent disabled:opacity-40"
-              aria-label={`Select /${link.code} for printing`}
-              disabled={isExpired(link)}
-              checked={selected.has(link.code)}
-              onChange={() => toggle(link)}
-            />
+          <li key={link.code} className={`${card} group grid content-start gap-3 p-4 transition-shadow hover:shadow-card-hover max-sm:grid-cols-[7rem_minmax(0,1fr)] max-sm:grid-rows-[1fr_auto] max-sm:gap-x-4 max-sm:gap-y-2`}>
             {isExpired(link) ? (
               // The server stops serving a link's QR code once the link expires.
-              <div className="relative grid aspect-square place-items-center rounded-xl bg-subtle text-center">
+              <div className="relative grid aspect-square place-items-center rounded-xl bg-subtle text-center max-sm:row-span-2">
                 <span className="grid justify-items-center gap-2 px-4 text-xs text-muted">
                   <QrCode className="size-8 opacity-40" aria-hidden="true" />
-                  The link has expired, so its QR code no longer works.
+                  <span className="max-sm:hidden">The link has expired, so its QR code no longer works.</span>
                 </span>
-                <span className="absolute top-2 right-2">
+                <span className="absolute top-2 right-2 max-sm:top-1.5 max-sm:right-1.5">
                   <Badge dot>Expired</Badge>
                 </span>
               </div>
@@ -176,19 +168,32 @@ function QrGrid({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () => vo
                 href={link.qrCodeUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="block rounded-xl bg-white p-3 shadow-control"
+                className="block rounded-xl bg-white p-3 shadow-control max-sm:row-span-2 max-sm:p-2"
                 aria-label={`Open the QR code for /${link.code}`}
               >
                 <img src={link.qrCodeUrl} alt="" loading="lazy" width={200} height={200} className="aspect-square w-full" />
               </a>
             )}
-            <div className="min-w-0">
+            <div className="flex min-w-0 items-start gap-2">
+              <div className="min-w-0 flex-1">
               <p className="truncate text-[0.9375rem] font-semibold" title={link.shortUrl}>
-                {displayUrl(link.shortUrl)}
+                {/* A phone's card has room for the code, which is the part that tells links apart. */}
+                <span className="max-sm:hidden">{displayUrl(link.shortUrl).slice(0, -link.code.length - 1)}</span>/{link.code}
               </p>
               <p className="truncate text-xs text-muted" title={link.url}>
                 {link.url}
               </p>
+            </div>
+              <label className="-m-2.5 flex p-2.5">
+                <input
+                  type="checkbox"
+                  className="size-4.5 cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-40"
+                  aria-label={`Select /${link.code} for printing`}
+                  disabled={isExpired(link)}
+                  checked={selected.has(link.code)}
+                  onChange={() => toggle(link)}
+                />
+              </label>
             </div>
             <div className="-mr-1.5 flex items-center gap-0.5">
               {isExpired(link) ? (
