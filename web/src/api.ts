@@ -65,7 +65,10 @@ export interface Session {
 export interface Profile {
   name: string;
   email: string | null;
+  /** The provider of the latest sign-in. */
   provider: Provider;
+  /** Every provider that opens this account. */
+  signIns: Provider[];
   isAdmin: boolean;
   createdAt: string;
   lastLoginAt: string;

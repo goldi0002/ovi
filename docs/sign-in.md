@@ -17,6 +17,9 @@ For local development, register separate apps with `http://localhost:5080` as th
 
 How it works:
 - After the provider sends the person back, Ovi creates or updates their account. It stores only the provider, the provider's id, a name and an email.
+- **One account per verified email.** Google and GitHub open the same account when both confirmed the same email (Google's `email_verified`, or GitHub's primary verified address; capitals don't matter). An email that isn't verified never joins an account, because anyone could claim it.
+- **Older duplicates are merged at the next sign-in**, from either provider, into the oldest account. Links (with their clicks and tags), API keys and the link-in-bio page move with it. A browser that was signed in to the newer account has to sign in again. A merge can't be undone.
+- **Two link-in-bio pages stay two accounts.** An account has room for one page, so accounts that each have one are left apart. Delete one of the pages and sign in again to merge them.
 - Ovi then sets an HttpOnly, `SameSite=Lax`, `Secure` session cookie that lasts 30 days and renews while in use.
 - The cookie carries a security stamp that is checked against the account on every request. Logging out changes it, so a copied cookie stops working too (that ends every session for the account, on every device).
 - The keys that encrypt the cookie are stored in Postgres, so deploys and restarts don't sign anyone out. Set `DataProtection:CertificatePath` to encrypt that key ring with a certificate: without it, anyone who can read the database can read the keys.

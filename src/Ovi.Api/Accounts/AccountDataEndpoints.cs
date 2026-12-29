@@ -122,6 +122,15 @@ public static class AccountDataEndpoints
         w.WriteString("provider", user.Provider);
         w.WriteString("createdAt", user.CreatedAt);
         w.WriteString("lastLoginAt", user.LastLoginAt);
+        w.WriteStartArray("signIns");
+        foreach (var login in await db.UserLogins.AsNoTracking().Where(l => l.UserId == userId).OrderBy(l => l.Provider).ToListAsync(ct))
+        {
+            w.WriteStartObject();
+            w.WriteString("provider", login.Provider);
+            w.WriteString("email", login.Email);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
         w.WriteEndObject();
 
         w.WriteStartArray("apiKeys");

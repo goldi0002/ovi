@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Ovi.Api.Accounts;
 using Ovi.Api.Data;
+using Ovi.Api.Links;
 using Ovi.Api.Security;
 
 namespace Ovi.Api.Tests;
@@ -44,10 +45,12 @@ public class OviApiFactory(Dictionary<string, string?>? settings = null, IPAddre
     /// A client signed in as a user (created on first use, like a first Google/GitHub sign-in), holding a real session
     /// cookie. It sends the X-Ovi-Request header the web UI sends, unless <paramref name="csrfHeader"/> is false.
     /// </summary>
-    public async Task<HttpClient> CreateUserClientAsync(string providerKey = "user-1", bool csrfHeader = true, bool emailVerified = true)
+    public async Task<HttpClient> CreateUserClientAsync(string providerKey = "user-1", bool csrfHeader = true, bool emailVerified = true,
+        string provider = "github", string? email = null)
     {
         var client = CreateUnauthedClient();
-        var res = await client.GetAsync($"{TestLoginPath}?key={Uri.EscapeDataString(providerKey)}&verified={emailVerified}");
+        var res = await client.GetAsync($"{TestLoginPath}?key={Uri.EscapeDataString(providerKey)}&verified={emailVerified}" +
+            $"&provider={provider}&email={Uri.EscapeDataString(email ?? providerKey + "@example.com")}");
         res.EnsureSuccessStatusCode();
         if (csrfHeader) client.DefaultRequestHeaders.Add(CallerFilter.CsrfHeader, "1");
         return client;
@@ -114,8 +117,10 @@ public class OviApiFactory(Dictionary<string, string?>? settings = null, IPAddre
                 if (ctx.Request.Path != TestLoginPath) { await nxt(ctx); return; }
                 var key = ctx.Request.Query["key"].ToString();
                 var user = await UserSignIn.UpsertAsync(ctx.RequestServices.GetRequiredService<AppDbContext>(),
-                    ctx.RequestServices.GetRequiredService<TimeProvider>(), "github", key, "User " + key, key + "@example.com",
-                    emailVerified: ctx.Request.Query["verified"] != "False");
+                    ctx.RequestServices.GetRequiredService<TimeProvider>(), ctx.Request.Query.TryGetValue("provider", out var provider) ? provider.ToString() : "github", key,
+                    "User " + key, ctx.Request.Query.TryGetValue("email", out var email) ? email.ToString() : key + "@example.com",
+                    emailVerified: ctx.Request.Query["verified"] != "False",
+                    ctx.RequestServices.GetRequiredService<RedirectCache>());
                 if (user.BlockedAt is not null) { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return; }
                 await ctx.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, UserSignIn.SessionPrincipal(user));
                 ctx.Response.StatusCode = StatusCodes.Status204NoContent;

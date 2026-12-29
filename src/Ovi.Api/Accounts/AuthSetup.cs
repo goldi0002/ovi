@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.DataProtection;
 using Ovi.Api.Data;
+using Ovi.Api.Links;
 
 namespace Ovi.Api.Accounts;
 
@@ -146,7 +147,8 @@ public static class AuthSetup
         var services = ctx.HttpContext.RequestServices;
         var user = await UserSignIn.UpsertAsync(
             services.GetRequiredService<AppDbContext>(), services.GetRequiredService<TimeProvider>(),
-            provider, key, ctx.Identity!.FindFirst(ClaimTypes.Name)?.Value, ctx.Identity.FindFirst(ClaimTypes.Email)?.Value, emailVerified);
+            provider, key, ctx.Identity!.FindFirst(ClaimTypes.Name)?.Value, ctx.Identity.FindFirst(ClaimTypes.Email)?.Value, emailVerified,
+            services.GetRequiredService<RedirectCache>(), services.GetRequiredService<ILoggerFactory>().CreateLogger("Ovi.Auth"));
         if (user.BlockedAt is not null) throw new AccountBlockedException();
         ctx.Principal = UserSignIn.SessionPrincipal(user);
     }

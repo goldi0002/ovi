@@ -4,9 +4,9 @@ Every behaviour change comes with tests, and a test is never skipped, deleted or
 
 | Suite | Tools | Size | Run it |
 |---|---|---|---|
-| Backend (`tests/Ovi.Api.Tests`) | MSTest, `WebApplicationFactory`, Testcontainers (real Postgres) | 869 tests (13 of them run the CLI against the real API) | `dotnet test` |
+| Backend (`tests/Ovi.Api.Tests`) | MSTest, `WebApplicationFactory`, Testcontainers (real Postgres) | 887 tests (13 of them run the CLI against the real API) | `dotnet test` |
 | Command line (`tests/Ovi.Cli.Tests`) | MSTest with a fake HTTP server, no Docker | 92 tests | `dotnet test tests/Ovi.Cli.Tests` |
-| Web UI (`web/tests`) | Vitest, Testing Library, jsdom | 386 tests in 34 files | `cd web && npm test` |
+| Web UI (`web/tests`) | Vitest, Testing Library, jsdom | 387 tests in 34 files | `cd web && npm test` |
 
 ## Backend
 
@@ -22,7 +22,7 @@ The tests drive the real app in memory and talk to a real Postgres started with 
 | Links: create, edit, delete, list, search, redirect, QR | `LinkApiTests`, `LinkSearchAndEditTests`, `RedirectCacheTests`, `DeadLinkPageTests` |
 | Bulk create | `BulkLinkTests`, `BulkLinkEdgeTests`, `BulkItemsTests` |
 | Stats and click recording | `StatsTests`, `FloodGuardTests` |
-| Accounts: sign-in, sessions, profile | `AccountTests`, `OAuthSignInTests`, `AccountDataTests` |
+| Accounts: sign-in, sessions, profile | `AccountTests`, `OAuthSignInTests`, `JoinedAccountTests`, `AccountDataTests` |
 | API keys | `ApiKeyTests` |
 | Link in bio | `BioTests` |
 | Admin and reports | `AdminTests`, `ReportTests` |

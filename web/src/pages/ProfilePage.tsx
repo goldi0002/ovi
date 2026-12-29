@@ -125,7 +125,9 @@ function ProfileView({ api, onUnauthorized }: { api: OviApi; onUnauthorized: () 
             </div>
           </dl>
         )}
-        <p className="text-xs text-muted">Your name and email come from {loading ? "your sign-in provider" : provider}. Change them there and they update the next time you sign in.</p>
+        <p className="text-xs text-muted">Your name and email come from {loading ? "your sign-in provider" : provider}. Change them there and they update the next time you sign in.
+          {profile && profile.signIns.length > 1 && " You can sign in with Google or GitHub: both open this account."}
+        </p>
         </div>
       </section>
 

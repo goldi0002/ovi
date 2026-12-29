@@ -377,10 +377,38 @@ namespace Ovi.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Provider", "ProviderKey")
-                        .IsUnique();
+                    b.HasIndex("Provider", "ProviderKey");
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("Ovi.Api.Data.UserLogin", b =>
+                {
+                    b.Property<string>("Provider")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("ProviderKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<bool>("EmailVerified")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Provider", "ProviderKey");
+
+                    b.HasIndex("Email");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserLogins");
                 });
 
             modelBuilder.Entity("Ovi.Api.Data.ApiKey", b =>
@@ -432,6 +460,15 @@ namespace Ovi.Api.Data.Migrations
                     b.HasOne("Ovi.Api.Data.Link", null)
                         .WithMany()
                         .HasForeignKey("LinkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ovi.Api.Data.UserLogin", b =>
+                {
+                    b.HasOne("Ovi.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

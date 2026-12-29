@@ -59,6 +59,8 @@ interface FakeOptions {
   /** A signed-in user, as if the browser holds a session cookie (e.g. just back from Google). */
   user?: Session["user"];
   providers?: Provider[];
+  /** Every provider that opens the signed-in account; by default only the one it signed in with. */
+  signIns?: Provider[];
   /** Accounts listed in the admin dashboard. */
   users?: AdminUser[];
   /** Make POST /api/links/bulk answer 429, as when the create budget is used up. */
@@ -96,6 +98,7 @@ export function fakeApi({
   links = [],
   user = null,
   providers = ["google", "github"],
+  signIns,
   users = [],
   bulkRateLimited = false,
   reports = [],
@@ -204,6 +207,7 @@ export function fakeApi({
       const mine = store;
       return json(200, {
         ...state.user,
+        signIns: signIns ?? [state.user.provider],
         createdAt: "2026-10-01T10:00:00Z",
         lastLoginAt: "2026-11-16T10:00:00Z",
         links: mine.length,
