@@ -21,7 +21,7 @@ import { ReportPage } from "./pages/ReportPage";
 import { useOnline } from "./pwa";
 import { PAGES, bioHandle, scrollAfterNavigation, usePath } from "./router";
 import { clearApiKey, loadApiKey, saveApiKey } from "./storage";
-import { container, errorBox } from "./ui";
+import { button, container, errorBox } from "./ui";
 
 /** A sign-in that didn't work lands on /?login=failed (or =blocked); read and drop the flag. */
 function takeLoginFlag(): string | null {
@@ -180,6 +180,10 @@ function OviApp() {
 
   return (
     <>
+      {/* A button, not a #link: the address is the router's. */}
+      <button type="button" className={button("primary", "md", "fixed top-3 left-3 z-50 not-focus:sr-only")} onClick={() => document.getElementById("content")?.focus()}>
+        Skip to content
+      </button>
       <div className="min-h-dvh">
         <Header
           path={path}
@@ -192,7 +196,7 @@ function OviApp() {
         />
 
         {/* The same element whether or not someone is signed in, so the page inside keeps its state. */}
-        <div className={`flex flex-col ${account ? "min-h-dvh max-lg:min-h-[calc(100dvh-3.5rem)] max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pl-60" : "min-h-[calc(100dvh-3.5rem)]"}`}>
+        <div className={`flex flex-col ${account ? "min-h-dvh max-lg:min-h-[calc(100dvh-4rem)] max-lg:pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pl-60" : "min-h-[calc(100dvh-4rem)]"}`}>
           {!online && (
             <div className={`${container} pt-4`}>
               <p className="flex items-center gap-3 rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-[0.8125rem] text-muted" role="status">
@@ -214,7 +218,7 @@ function OviApp() {
             </div>
           )}
 
-          <div key={path} className="flex flex-1 animate-page-in flex-col">
+          <div key={path} id="content" tabIndex={-1} className="flex flex-1 outline-none animate-page-in flex-col">
             {page}
           </div>
         </div>

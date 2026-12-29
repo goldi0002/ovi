@@ -27,7 +27,7 @@ describe("LinkUnavailablePage", () => {
     expect(h1).toHaveFocus();
     expect(document.title).toContain(title);
     expect(screen.getByRole("link", { name: "Create your own short link" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "Go to Ovi home" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Ovi home" })).toHaveAttribute("href", "/");
     expect(screen.queryByRole("link", { name: /report/i })).toBeNull();
     expect(screen.queryByRole("banner")).toBeNull();
   });
@@ -43,6 +43,6 @@ describe("LinkUnavailablePage", () => {
     window.history.replaceState(null, "", "/privacy");
     setState(value);
     render(<App />);
-    expect(screen.queryByRole("link", { name: "Go to Ovi home" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Create your own short link" })).toBeNull();
   });
 });

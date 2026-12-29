@@ -1,11 +1,12 @@
 import { ChartColumn, CircleCheck, Download, ExternalLink, Palette, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Link } from "../api";
 import { displayUrl, formatDateTime } from "../format";
 import { AppLink, PAGES } from "../router";
 import { button, card, iconButton } from "../ui";
 import { CopyButton } from "./CopyButton";
 import { QrStyleDialog } from "./QrStyleDialog";
+import { ShareMenu } from "./ShareMenu";
 
 /**
  * The link just made: the short URL large, its QR code, and what to do next. Desktop: details | QR.
@@ -13,9 +14,24 @@ import { QrStyleDialog } from "./QrStyleDialog";
  */
 export function LinkResult({ link, signedIn, onDismiss }: { link: Link; signedIn: boolean; onDismiss: () => void }) {
   const [styling, setStyling] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  const copyRef = useRef<HTMLButtonElement>(null);
+
+  // The result appears below the form, often past the bottom of the window: bring it into view, with Copy ready to press.
+  useEffect(() => {
+    const el = section.current;
+    if (!el) return;
+    copyRef.current?.focus({ preventScroll: true });
+    el.scrollIntoView({
+      block: el.offsetHeight > window.innerHeight * 0.8 ? "start" : "center",
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }, [link.code]);
+
   return (
     <section
-      className={`${card} relative grid animate-sheet-in gap-5 overflow-hidden p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-6`}
+      ref={section}
+      className={`${card} relative grid scroll-mt-20 animate-sheet-in gap-6 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-7 sm:pr-16`}
       aria-live="polite"
       aria-label="New short link"
     >
@@ -26,7 +42,7 @@ export function LinkResult({ link, signedIn, onDismiss }: { link: Link; signedIn
         </p>
         <div className="grid min-w-0 gap-1">
           <a
-            className="font-mono text-xl font-semibold tracking-[-0.02em] break-all text-accent-text underline-offset-4 hover:underline sm:text-2xl"
+            className="text-2xl leading-tight font-bold tracking-[-0.025em] break-all text-accent-text underline-offset-4 hover:underline sm:text-[2.25rem]"
             href={link.shortUrl}
             target="_blank"
             rel="noreferrer"
@@ -44,7 +60,8 @@ export function LinkResult({ link, signedIn, onDismiss }: { link: Link; signedIn
           )}
         </div>
         <div className="mt-1 flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>:first-child]:col-span-2">
-          <CopyButton text={link.shortUrl} primary size="md" />
+          <CopyButton buttonRef={copyRef} text={link.shortUrl} primary size="md" />
+          <ShareMenu url={link.shortUrl} />
           <a className={button("default", "md")} href={link.shortUrl} target="_blank" rel="noreferrer">
             <ExternalLink />
             Open
@@ -72,8 +89,8 @@ export function LinkResult({ link, signedIn, onDismiss }: { link: Link; signedIn
       </div>
 
       {/* Always on white, in both themes: scanners need dark modules on a light ground. */}
-      <div className="justify-self-start rounded-xl bg-white p-2 shadow-control sm:self-center">
-        <img className="size-28 sm:size-32" src={link.qrCodeUrl} alt={`QR code for ${link.shortUrl}`} width={128} height={128} />
+      <div className="justify-self-center rounded-xl bg-white p-2.5 shadow-control sm:self-center">
+        <img className="size-32 sm:size-36" src={link.qrCodeUrl} alt={`QR code for ${link.shortUrl}`} width={128} height={128} />
       </div>
 
       <button type="button" className={`${iconButton} absolute top-3 right-3`} onClick={onDismiss} aria-label="Dismiss" data-tip="Dismiss">

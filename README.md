@@ -19,7 +19,7 @@ Try it at **[getovi.link](https://getovi.link)**, or [run your own in two minute
 
 | Your links | Click stats, in dark mode |
 |---|---|
-| ![The My Links page: search, a status filter, a Sort by menu, and short links with their destination, clicks, age and status](docs/screenshots/links.png) | ![Stats for one link: a 7, 30 or 90 day range, an Export CSV button, clicks per day, and the top referrers, devices and browsers](docs/screenshots/stats-dark.png) |
+| ![The My Links page: search, a status filter, a Sort by menu, and short links with their destination, tags, clicks and status](docs/screenshots/links.png) | ![Stats for one link: a 7, 30 or 90 day range, an Export CSV button, clicks per day, and the top referrers, devices and browsers](docs/screenshots/stats-dark.png) |
 
 ## Features
 

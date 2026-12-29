@@ -1,14 +1,14 @@
 import { Search, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { card, focusRing, input, segment, segmentTrack } from "../../ui";
+import { card, focusRing, input, pageTitle, segment, segmentTrack } from "../../ui";
 
 /** The title row of a page: heading, a line of context and the page's main actions. */
 export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 sm:mb-8">
       <div className="min-w-0">
-        <h1 className="text-[1.625rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[1.875rem]">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+        <h1 className={pageTitle}>{title}</h1>
+        {description && <p className="mt-2 text-[0.9375rem] text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -65,7 +65,7 @@ export function SearchField({
     <div className={`relative min-w-0 ${className}`}>
       <label>
       <span className="sr-only">{label}</span>
-      <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-placeholder" aria-hidden="true" />
+      <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-placeholder" aria-hidden="true" />
       <input
         type="search"
         value={value}
@@ -74,13 +74,13 @@ export function SearchField({
         maxLength={100}
         autoComplete="off"
         spellCheck={false}
-        className={`${input} pr-8 pl-8 [&::-webkit-search-cancel-button]:hidden`}
+        className={`${input} pr-10 pl-10 [&::-webkit-search-cancel-button]:hidden`}
       />
       </label>
       {value && (
         <button
           type="button"
-          className={`absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted hover:bg-hover hover:text-ink ${focusRing}`}
+          className={`absolute top-1/2 right-2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted hover:bg-hover hover:text-ink ${focusRing}`}
           onClick={() => onChange("")}
           aria-label="Clear search"
         >
@@ -106,19 +106,19 @@ export function EmptyState({
   action?: ReactNode;
   /** Without the card, when it sits inside one already. */
   plain?: boolean;
-  /** Make the title a heading (h2), when the panel is the page's content. */
-  heading?: boolean;
+  /** Make the title a heading when the panel is the page's content: h2, or "h1" when the page has no other. */
+  heading?: boolean | "h1";
 }) {
-  const Title = heading ? "h2" : "p";
+  const Title = heading === "h1" ? "h1" : heading ? "h2" : "p";
   return (
     <div className={`${plain ? "" : card} grid justify-items-center gap-1.5 px-6 py-14 text-center`}>
       {icon && (
-        <span className="mb-2 grid size-11 place-items-center rounded-xl bg-accent-soft text-accent-text [&_svg]:size-5" aria-hidden="true">
+        <span className="mb-2 grid size-12 place-items-center rounded-full bg-accent-soft text-accent-text [&_svg]:size-5" aria-hidden="true">
           {icon}
         </span>
       )}
-      <Title className="text-[0.9375rem] font-semibold">{title}</Title>
-      {description && <p className="max-w-sm text-[0.8125rem] text-muted">{description}</p>}
+      <Title className="text-lg font-bold tracking-[-0.01em]">{title}</Title>
+      {description && <p className="max-w-sm text-sm text-muted">{description}</p>}
       {action && <div className="mt-3">{action}</div>}
     </div>
   );
@@ -176,8 +176,10 @@ export function Avatar({ name, className = "size-8 text-xs" }: { name: string; c
   );
 }
 
-/** One headline number: a label above it, and an optional note below. */
-/** `compact` makes a tile small enough for three in a row on a phone: no icon or note, a smaller number. */
+/**
+ * One headline number: a label above it, and an optional note below. `plain` leaves out the card, for tiles that share one.
+ * `compact` makes a tile small enough for three in a row on a phone: no icon or note, a smaller number.
+ */
 export function StatTile({
   label,
   value,
@@ -185,6 +187,7 @@ export function StatTile({
   icon,
   loading = false,
   compact = false,
+  plain = false,
 }: {
   label: string;
   value: ReactNode;
@@ -192,14 +195,15 @@ export function StatTile({
   icon?: ReactNode;
   loading?: boolean;
   compact?: boolean;
+  plain?: boolean;
 }) {
   return (
-    <div className={`${card} min-w-0 px-4 py-4 sm:px-5 ${compact ? "max-sm:px-3 max-sm:py-3" : ""}`}>
+    <div className={`${plain ? "bg-surface" : card} min-w-0 px-4 py-4 sm:px-6 sm:py-5 ${compact ? "max-sm:px-3 max-sm:py-3" : ""}`}>
       <dt className={`flex items-center gap-2 text-[0.8125rem] font-medium text-muted [&_svg]:size-4 ${compact ? "max-sm:text-xs [&_svg]:max-sm:hidden" : ""}`}>
         {icon}
         {label}
       </dt>
-      <dd className={`mt-2 text-[1.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums ${compact ? "max-sm:text-2xl" : ""}`}>
+      <dd className={`mt-3 text-[2rem] leading-none font-bold tracking-[-0.03em] font-stretch-[112%] ${compact ? "max-sm:text-2xl" : ""}`}>
         {loading ? <Skeleton className="h-7 w-16" /> : value}
       </dd>
       {note && <dd className={`mt-2 line-clamp-2 text-xs text-muted ${compact ? "max-sm:hidden" : ""}`}>{note}</dd>}

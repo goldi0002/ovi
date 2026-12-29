@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import type { Link, OviApi } from "../api";
+import { CopyButton } from "../components/CopyButton";
 import { LinkResult } from "../components/LinkResult";
 import { SignInNote } from "../components/SignInNote";
 import { ShortenCard } from "../components/ShortenCard";
@@ -42,10 +43,10 @@ export function MoreLinks({ className = "" }: { className?: string }) {
 
 function Guide({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
   return (
-    <main className={`${container} flex-1 py-8 sm:py-12`}>
-      <article className="mx-auto max-w-2xl">
-        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-balance sm:text-[2.25rem]">{title}</h1>
-        <p className="mt-3 text-base leading-relaxed text-muted sm:text-[1.0625rem]">{intro}</p>
+    <main className={`${container} flex-1 py-10 sm:py-16`}>
+      <article className="mx-auto max-w-3xl">
+        <h1 className="text-[2rem] leading-[1.06] font-bold tracking-[-0.03em] text-balance font-stretch-[114%] sm:text-[3rem]">{title}</h1>
+        <p className="mt-4 text-base leading-relaxed text-pretty text-muted sm:text-lg">{intro}</p>
         {children}
         <MoreLinks className="mt-12 border-t border-line pt-5" />
         <LegalLinks className="mt-2" />
@@ -57,17 +58,20 @@ function Guide({ title, intro, children }: { title: string; intro: string; child
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-10">
-      <h2 className="text-lg font-semibold tracking-[-0.01em]">{title}</h2>
-      <div className="mt-2 grid gap-3 text-[0.9375rem] leading-relaxed text-muted [&_strong]:font-semibold [&_strong]:text-ink">{children}</div>
+      <h2 className="text-xl font-bold tracking-[-0.02em]">{title}</h2>
+      <div className="mt-2 grid max-w-[70ch] gap-3 text-base leading-relaxed text-muted [&_strong]:font-semibold [&_strong]:text-ink">{children}</div>
     </section>
   );
 }
 
 function Code({ children }: { children: string }) {
   return (
-    <pre className="overflow-x-auto rounded-lg bg-subtle p-4 text-[0.8125rem] leading-relaxed text-ink">
-      <code>{children}</code>
-    </pre>
+    <div className="relative">
+      <pre className="overflow-x-auto rounded-xl bg-subtle p-4 pr-14 text-[0.8125rem] leading-relaxed text-ink sm:p-5 sm:pr-16">
+        <code>{children}</code>
+      </pre>
+      <CopyButton iconOnly text={children} label="Copy" ariaLabel="Copy this code" className="absolute top-2 right-2 bg-subtle" />
+    </div>
   );
 }
 
@@ -92,7 +96,7 @@ export function QrCodeGeneratorPage({ api, signedIn, anonymousLinkDays, onLogIn,
       intro="Paste a URL and get a QR code you can download as a PNG, in a second, without an account. Then style it with your colours and logo and download an SVG. The code points to a short link, so it stays simple to scan."
     >
       <div className="mt-8 grid gap-4">
-        <section className={`${card} p-4 sm:p-5`} aria-label="Make a QR code">
+        <section className={`${card} p-4 sm:p-6`} aria-label="Make a QR code">
           <ShortenCard
             api={api}
             signedIn={signedIn}
@@ -232,6 +236,7 @@ export function UtmBuilderPage({ api, signedIn, anonymousLinkDays, onLogIn, onUn
       <div className="mt-8 grid gap-4">
         <section className={`${card} p-4 sm:p-5`} aria-label="Build a tagged link">
           <ShortenCard
+            openCampaignTags
             api={api}
             signedIn={signedIn}
             ready
@@ -249,7 +254,7 @@ export function UtmBuilderPage({ api, signedIn, anonymousLinkDays, onLogIn, onUn
       <Section title="How to use it">
         <ol className="grid list-decimal gap-1.5 pl-5">
           <li>Paste the page you want people to reach.</li>
-          <li>Press <strong>Campaign tags</strong>, and fill in the source (where the link is posted) and, if you like, the medium, campaign, term and content.</li>
+          <li>Under <strong>Campaign tags</strong>, fill in the source (where the link is posted) and, if you like, the medium, campaign, term and content.</li>
           <li>Check the <strong>Will shorten</strong> preview, then press <strong>Shorten URL</strong>. The short link opens your tagged address.</li>
         </ol>
       </Section>
@@ -376,8 +381,8 @@ export function ApiDocsPage({ signedIn, onLogIn }: { signedIn: boolean; onLogIn:
           Only <code>url</code> is needed. You can also send <code>customCode</code> (3 to 32 letters, digits, <code>-</code> or <code>_</code>), <code>expiresAt</code> (a time
           with an offset), <code>maxClicks</code> (1 to 1,000,000; 1 makes a one-time link) and <code>tags</code> (up to 10 labels such as <code>"work"</code>). Without an expiry, a link made with a key never expires.
         </p>
-        <Code>{`curl -X POST ${base}/api/links \
-  -H "X-Api-Key: $OVI_KEY" -H "Content-Type: application/json" \
+        <Code>{`curl -X POST ${base}/api/links \\
+  -H "X-Api-Key: $OVI_KEY" -H "Content-Type: application/json" \\
   -d '{"url": "https://example.com/a/very/long/path", "customCode": "docs"}'`}</Code>
         <p>The answer has the short link and its QR code:</p>
         <Code>{`{
@@ -418,8 +423,8 @@ curl -o docs.png ${base}/docs/qr`}</Code>
         <p>
           The code never changes. You can change where it goes or when it expires; leave a field out to keep it, or send <code>{`"clearExpiry": true`}</code> to remove the expiry and <code>{`"clearMaxClicks": true`}</code> to remove a click limit.
         </p>
-        <Code>{`curl -X PATCH ${base}/api/links/docs \
-  -H "X-Api-Key: $OVI_KEY" -H "Content-Type: application/json" \
+        <Code>{`curl -X PATCH ${base}/api/links/docs \\
+  -H "X-Api-Key: $OVI_KEY" -H "Content-Type: application/json" \\
   -d '{"url": "https://example.com/new-place"}'
 
 curl -X DELETE ${base}/api/links/docs -H "X-Api-Key: $OVI_KEY"`}</Code>

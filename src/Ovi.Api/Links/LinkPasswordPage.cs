@@ -210,21 +210,30 @@ public static class LinkPasswordPage
     }
 
     /// <summary>
-    /// The page's styles. System colours only (Canvas, Field, AccentColor and friends) with color-scheme, so the page
-    /// follows the visitor's light or dark setting without hard-coded colours.
+    /// The page's styles: the web UI's cobalt hero with a card on it. The colours are the tokens of web/src/styles.css, written
+    /// with light-dark() so the page follows the visitor's light or dark setting. The font is the system's, since this page's
+    /// CSP allows nothing but this stylesheet.
     /// </summary>
     private const string Stylesheet = """
-        :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-        body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
-        main { box-sizing: border-box; width: min(24rem, 100% - 2rem); padding: 1.5rem; border: 1px solid GrayText; border-radius: 12px; }
-        h1 { font-size: 1.25rem; margin: 0 0 0.5rem; }
-        p { margin: 0 0 1rem; line-height: 1.5; }
+        :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+                --hero: light-dark(#1739f2, #1a34c4); --surface: light-dark(#ffffff, #10162f); --field: light-dark(#ffffff, #0c1229);
+                --ink: light-dark(#0b1033, #eef1ff); --muted: light-dark(#535c80, #a3add2); --edge: light-dark(#7d86a8, #6673a8);
+                --accent: light-dark(#1739f2, #4260ff); --accent-hover: light-dark(#0f2dd0, #3752ee); --focus: light-dark(#1739f2, #9db0ff);
+                --danger: light-dark(#b81d38, #ff8494); --danger-soft: light-dark(#fdeff2, #371a33); }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; min-height: 100dvh; padding: 1rem; display: grid; place-items: center; background: var(--hero); color: var(--ink); }
+        main { width: min(26rem, 100%); padding: clamp(1.5rem, 6vw, 2.25rem); background: var(--surface); border-radius: 22px;
+               box-shadow: 0 24px 56px -12px rgb(2 6 40 / 45%); }
+        h1 { font-size: 1.625rem; line-height: 1.15; letter-spacing: -0.025em; margin: 0 0 0.5rem; }
+        p { margin: 0 0 1.5rem; line-height: 1.5; color: var(--muted); }
         form { display: grid; gap: 0.5rem; }
-        label { font-weight: 600; }
-        input { font: inherit; padding: 0.5rem 0.625rem; border: 1px solid GrayText; border-radius: 8px; background: Field; color: FieldText; }
-        .error { margin: 0; font-weight: 600; }
-        button { font: inherit; font-weight: 600; margin-top: 0.5rem; padding: 0.6rem 1rem; border: 1px solid ButtonBorder; border-radius: 8px;
-                 background: ButtonFace; color: ButtonText; background: AccentColor; color: AccentColorText; cursor: pointer; }
-        :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+        label { font-size: 0.875rem; font-weight: 600; }
+        input { font: inherit; width: 100%; min-width: 0; height: 3rem; padding: 0 1.25rem; border: 1px solid var(--edge); border-radius: 999px; background: var(--field); color: var(--ink); }
+        input[aria-invalid] { border-color: var(--danger); }
+        .error { margin: 0; padding: 0.625rem 1rem; border-radius: 16px; background: var(--danger-soft); color: var(--danger); font-size: 0.875rem; font-weight: 600; }
+        button { font: inherit; font-weight: 600; margin-top: 0.5rem; height: 3rem; border: 1px solid transparent; border-radius: 999px;
+                 background: var(--accent); color: #ffffff; cursor: pointer; }
+        button:hover { background: var(--accent-hover); }
+        :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
         """;
 }

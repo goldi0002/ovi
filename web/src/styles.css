@@ -1,95 +1,122 @@
 @import "tailwindcss";
 
-/* Ovi's design tokens. A calm desktop-app look: neutral greys, white surfaces, hairline borders,
-   soft layered shadows and one accent, an indigo blue of Ovi's own. Each colour becomes utilities
-   such as bg-subtle, text-muted and bg-accent.
+/* Mona Sans, served from our own origin (the CSP allows nothing else). It has a width axis: headings use a wider cut
+   (font-stretch), everything else the normal one. Its licence (SIL OFL 1.1) ships as /licenses/mona-sans.txt. */
+@font-face {
+  font-family: "Mona Sans";
+  src: url("./fonts/mona-sans-latin-ext-wdth-normal.woff2") format("woff2");
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  unicode-range: U+20, U+A0, U+100-130, U+132-137, U+139-148, U+14A-14D, U+150-151, U+154-17E, U+192, U+1A0-1A1, U+1AF-1B0, U+1E6-1E7, U+218-21B, U+237, U+2C7, U+2DD, U+300-301, U+303-304, U+308-309, U+323, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+20A9-20AA, U+20B8-20BA, U+20BF, U+2113;
+}
+@font-face {
+  font-family: "Mona Sans";
+  src: url("./fonts/mona-sans-latin-wdth-normal.woff2") format("woff2");
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  unicode-range: U+20-7E, U+A0-AC, U+AE-B4, U+B6-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212;
+}
+
+/* Ovi's design tokens. They come from the mark, a white and cyan O cut by a slash, on cobalt: cobalt is the accent and
+   fills the hero, navy is the ink and the dark theme, cyan appears only on cobalt. The mark is round, so what you
+   press or type into is a capsule, and panels are softly rounded.
 
    Every colour is light-dark(light, dark), so it follows the page's color-scheme: the system
    setting by default, or the theme toggle, which sets data-theme on <html> (before first paint,
    from /theme.js). Components use the tokens and need no `dark:` classes. Text colours keep
    WCAG AA (4.5:1) against page, surface and subtle in both schemes. */
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Mona Sans", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Mono", Menlo, Consolas, monospace;
 
+  /* Corners: small insets, panels inside a card, cards. Controls are fully round (see ui.ts). */
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 22px;
+
+  /* The hero band behind the shortener. Inside .on-hero the text and control tokens switch to suit it. */
+  --color-hero: light-dark(#1739f2, #1a34c4);
+  --color-on-hero: #ffffff;
+  --color-on-hero-muted: #d5deff;
+  --color-hero-cyan: #7fe3ff;
+
   /* Surfaces, from the back of the window to the front. */
-  --color-page: light-dark(#f5f5f7, #141416);
-  --color-surface: light-dark(#ffffff, #1c1c1f);
-  --color-raised: light-dark(#ffffff, #242428);
-  --color-subtle: light-dark(#efeff2, #2a2a2e);
+  --color-page: light-dark(#f2f5fc, #080c1f);
+  --color-surface: light-dark(#ffffff, #10162f);
+  --color-raised: light-dark(#ffffff, #182042);
+  --color-subtle: light-dark(#e9eefa, #1a2245);
   /* The sidebar and toolbars: translucent over the page. */
-  --color-sidebar: light-dark(rgb(236 236 240 / 72%), rgb(30 30 33 / 72%));
-  --color-toolbar: light-dark(rgb(245 245 247 / 80%), rgb(20 20 22 / 80%));
+  --color-sidebar: light-dark(rgb(255 255 255 / 80%), rgb(13 18 41 / 80%));
+  --color-toolbar: light-dark(rgb(242 245 252 / 84%), rgb(8 12 31 / 84%));
 
   /* Text. */
-  --color-ink: light-dark(#1d1d1f, #f2f2f4);
-  --color-muted: light-dark(#6b6b72, #a1a1a9);
-  --color-placeholder: light-dark(#9a9aa1, #77777f);
-  --color-ink-hover: light-dark(#3a3a3c, #c7c7cc);
+  --color-ink: light-dark(#0b1033, #eef1ff);
+  --color-muted: light-dark(#535c80, #a3add2);
+  --color-placeholder: light-dark(#6a7396, #8791b8);
+  --color-ink-hover: light-dark(#2a3260, #ccd4f5);
 
   /* Hairlines. */
-  --color-line: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 9%));
-  --color-line-strong: light-dark(rgb(0 0 0 / 16%), rgb(255 255 255 / 18%));
+  --color-line: light-dark(rgb(18 32 105 / 10%), rgb(160 178 255 / 13%));
+  --color-line-strong: light-dark(rgb(18 32 105 / 20%), rgb(160 178 255 / 26%));
 
-  /* The accent: primary buttons, the selected nav item, links, focus rings and charts.
-     #4b55d6 is 5.9:1 on white; #8f98ff is 6.6:1 on the dark surface. */
-  --color-accent: light-dark(#4b55d6, #5a63e8);
-  --color-accent-hover: light-dark(#4049c4, #6a73f0);
-  --color-accent-pressed: light-dark(#363eae, #4f58d8);
-  --color-accent-text: light-dark(#4b55d6, #8f98ff);
-  --color-accent-soft: light-dark(rgb(75 85 214 / 10%), rgb(143 152 255 / 14%));
+  /* The accent: primary buttons, the selected nav item, links, focus rings and charts. */
+  --color-accent: light-dark(#1739f2, #4260ff);
+  --color-accent-hover: light-dark(#0f2dd0, #3752ee);
+  --color-accent-pressed: light-dark(#0b23a8, #2c45d6);
+  --color-accent-text: light-dark(#1739f2, #9db0ff);
+  --color-accent-soft: light-dark(rgb(23 57 242 / 8%), rgb(120 144 255 / 17%));
   --color-on-accent: #ffffff;
-  --color-on-danger: light-dark(#ffffff, #1d1d1f);
+  --color-on-danger: light-dark(#ffffff, #1d0f1c);
 
   /* Status colours: text, and a soft fill behind it. */
-  --color-success: light-dark(#1d7a3a, #3fcf6e);
-  --color-success-soft: light-dark(rgb(29 122 58 / 10%), rgb(63 207 110 / 14%));
-  --color-warning: light-dark(#a15c00, #f0a640);
-  --color-warning-soft: light-dark(rgb(161 92 0 / 10%), rgb(240 166 64 / 14%));
-  --color-danger: light-dark(#b4231d, #ff7b72);
-  --color-error-bg: light-dark(#fdf1f0, #3a1e1f);
-  --color-error-line: light-dark(rgb(180 35 29 / 22%), rgb(255 123 114 / 30%));
+  --color-success: light-dark(#0b7046, #45d695);
+  --color-success-soft: light-dark(rgb(11 112 70 / 10%), rgb(69 214 149 / 14%));
+  --color-warning: light-dark(#8f5000, #f3b14e);
+  --color-warning-soft: light-dark(rgb(143 80 0 / 10%), rgb(243 177 78 / 14%));
+  --color-danger: light-dark(#b81d38, #ff8494);
+  --color-error-bg: light-dark(#fdeff2, #371a33);
+  --color-error-line: light-dark(rgb(184 29 56 / 22%), rgb(255 132 148 / 30%));
 
   /* Text and icons on an ink fill (tooltips, the brand tile). */
-  --color-on-ink: light-dark(#ffffff, #1d1d1f);
+  --color-on-ink: light-dark(#ffffff, #0b1033);
 
   /* Push buttons and text fields. */
-  --color-control: light-dark(#ffffff, #2c2c30);
-  --color-control-hover: light-dark(#f7f7f9, #35353a);
-  --color-control-pressed: light-dark(#ececef, #404045);
-  --color-field: light-dark(#ffffff, #202023);
+  --color-control: light-dark(#ffffff, #1f284f);
+  --color-control-hover: light-dark(#f4f7ff, #28325f);
+  --color-control-pressed: light-dark(#e6ecfb, #313c6e);
+  --color-field: light-dark(#ffffff, #0c1229);
   /* Borderless (ghost, toolbar) buttons, list rows and chart columns under the pointer. */
-  --color-hover: light-dark(rgb(0 0 0 / 4.5%), rgb(255 255 255 / 7%));
-  --color-pressed: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 12%));
+  --color-hover: light-dark(rgb(23 45 150 / 6%), rgb(160 178 255 / 9%));
+  --color-pressed: light-dark(rgb(23 45 150 / 11%), rgb(160 178 255 / 15%));
   /* Segmented controls: the track and the selected segment. */
-  --color-segment: light-dark(rgb(0 0 0 / 5.5%), rgb(255 255 255 / 7%));
-  --color-segment-on: light-dark(#ffffff, #4a4a50);
+  --color-segment: light-dark(rgb(23 45 150 / 8%), rgb(160 178 255 / 11%));
+  --color-segment-on: light-dark(#ffffff, #35417a);
   /* Behind a sheet. */
-  --color-backdrop: light-dark(rgb(20 20 30 / 22%), rgb(0 0 0 / 55%));
+  --color-backdrop: light-dark(rgb(9 16 62 / 38%), rgb(2 4 14 / 68%));
   /* An "off" status dot (expired links). */
-  --color-dot-off: light-dark(#b9b9c0, #5c5c63);
-  --color-selection: light-dark(rgb(75 85 214 / 18%), rgb(143 152 255 / 28%));
+  --color-dot-off: light-dark(#aab3d1, #59638d);
+  --color-selection: light-dark(rgb(23 57 242 / 18%), rgb(120 144 255 / 32%));
   /* Skeletons while something loads. */
-  --color-skeleton: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 7%));
+  --color-skeleton: light-dark(rgb(23 45 150 / 8%), rgb(160 178 255 / 10%));
 
-  /* A card: a hairline outline plus a soft drop shadow. */
-  --shadow-card:
-    0 0 0 0.5px light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 9%)), 0 1px 2px light-dark(rgb(0 0 0 / 4%), rgb(0 0 0 / 30%)),
-    0 4px 16px light-dark(rgb(0 0 0 / 3%), rgb(0 0 0 / 20%));
-  /* The same, lifted a little: a card under the pointer. */
-  --shadow-card-hover:
-    0 0 0 0.5px light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 12%)), 0 2px 4px light-dark(rgb(0 0 0 / 5%), rgb(0 0 0 / 30%)),
-    0 10px 28px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 30%));
-  /* A sheet, menu or toast floating above the window. */
+  /* A card on the page: an edge, barely lifted. */
+  --shadow-card: 0 0 0 1px light-dark(rgb(18 32 105 / 8%), rgb(160 178 255 / 11%));
+  /* A card under the pointer. */
+  --shadow-card-hover: 0 0 0 1px light-dark(rgb(23 57 242 / 30%), rgb(120 144 255 / 45%)), 0 8px 24px light-dark(rgb(18 32 105 / 9%), rgb(0 0 0 / 35%));
+  /* The shortener, floating half over the hero. */
+  --shadow-lifted: 0 0 0 1px light-dark(rgb(18 32 105 / 8%), rgb(160 178 255 / 16%)), 0 24px 56px -12px light-dark(rgb(9 20 92 / 32%), rgb(0 0 0 / 65%));
+  /* A sheet, menu, toast or the phone tab bar floating above the window. */
   --shadow-sheet:
-    0 0 0 0.5px light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 14%)), 0 12px 32px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 50%)),
-    0 32px 80px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 40%));
-  /* A push button: a hairline and a 1px drop. */
-  --shadow-control: 0 0 0 0.5px light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 14%)), 0 0.5px 1.5px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 40%));
-  /* A primary button: the accent's own edge. */
-  --shadow-primary: inset 0 0.5px 0 rgb(255 255 255 / 18%), 0 0 0 0.5px light-dark(rgb(40 46 150 / 60%), rgb(0 0 0 / 40%)), 0 1px 2px light-dark(rgb(40 46 150 / 25%), rgb(0 0 0 / 40%));
-  /* A text field's inset hairline. */
-  --shadow-field: inset 0 0 0 0.5px light-dark(rgb(0 0 0 / 18%), rgb(255 255 255 / 16%)), inset 0 0.5px 1px light-dark(rgb(0 0 0 / 5%), rgb(0 0 0 / 30%));
+    0 0 0 1px light-dark(rgb(18 32 105 / 9%), rgb(160 178 255 / 17%)), 0 12px 32px light-dark(rgb(9 20 92 / 16%), rgb(0 0 0 / 50%)),
+    0 32px 80px light-dark(rgb(9 20 92 / 14%), rgb(0 0 0 / 40%));
+  /* A push button. */
+  --shadow-control: 0 0 0 1px light-dark(rgb(18 32 105 / 15%), rgb(160 178 255 / 18%));
+  --shadow-primary: 0 0 0 0 transparent;
+  /* A text field's inset edge. */
+  --shadow-field: inset 0 0 0 1px light-dark(rgb(18 32 105 / 24%), rgb(160 178 255 / 28%));
 
   /* Motion: quick and settled, never bouncy. */
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -98,6 +125,24 @@
   --animate-pop-in: pop-in 140ms var(--ease-out-soft);
   --animate-toast-in: toast-in 220ms var(--ease-out-soft);
   --animate-page-in: page-in 220ms var(--ease-out-soft);
+  /* The hero's one moment: the long URL is wiped in, then the short one lands. */
+  --animate-run-out: run-out 1100ms cubic-bezier(0.5, 0, 0.1, 1) both;
+  --animate-land: land 420ms 800ms var(--ease-out-soft) both;
+
+  @keyframes run-out {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+  @keyframes land {
+    from {
+      opacity: 0;
+      transform: translateX(28px);
+    }
+  }
 
   @keyframes fade-in {
     from {
@@ -152,6 +197,8 @@
   html {
     -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
+    /* No wait for a double-tap zoom before a tap counts. */
+    touch-action: manipulation;
   }
 
   ::selection {
@@ -169,6 +216,7 @@
     ::before,
     ::after {
       animation-duration: 1ms !important;
+      animation-delay: 0ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 1ms !important;
       scroll-behavior: auto !important;
@@ -177,10 +225,34 @@
 }
 
 @layer components {
+  /* The mark's tile is the hero's own blue and disappears into it, so the O itself fills the space. */
+  .on-hero .brand-mark {
+    scale: 1.3;
+  }
+
+  /* On the hero band the shared tokens change, so the usual buttons, links and focus rings work there unchanged. */
+  .on-hero {
+    --color-ink: var(--color-on-hero);
+    --color-muted: var(--color-on-hero-muted);
+    --color-hover: rgb(255 255 255 / 14%);
+    --color-pressed: rgb(255 255 255 / 22%);
+    --color-line: rgb(255 255 255 / 20%);
+    --color-accent: #ffffff;
+    --color-accent-hover: #e6ebff;
+    --color-accent-pressed: #ccd6ff;
+    --color-accent-text: #ffffff;
+    --color-on-accent: #1230d6;
+    background-color: var(--color-hero);
+    color: var(--color-on-hero);
+  }
+
   /* A small label that appears above an element on hover or keyboard focus: <button class="tip" data-tip="Copy">.
      The element keeps its own aria-label; the tip only repeats it for sighted pointer users. */
   .tip {
     position: relative;
+  }
+  .tip:not([data-tip])::after {
+    content: none; /* no label, no empty bubble */
   }
   .tip::after {
     content: attr(data-tip);

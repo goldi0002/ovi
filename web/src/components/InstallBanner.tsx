@@ -30,7 +30,7 @@ export function InstallBanner() {
         </p>
       </div>
       {mode === "prompt" && (
-        <button type="button" className={button("primary", "sm", "max-sm:px-2.5")} onClick={() => void prompt()}>
+        <button type="button" className={button("default", "sm", "max-sm:px-2.5")} onClick={() => void prompt()}>
           <Download />
           Install
         </button>

@@ -63,7 +63,7 @@ export function BulkResult({ links, onDismiss }: Props) {
         {links.map((link, i) => (
           <li key={`${i}-${link.code}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-1 py-2.5">
             <a
-              className="truncate font-mono text-[0.8125rem] font-semibold text-accent-text underline-offset-4 hover:underline"
+              className="truncate text-[0.9375rem] font-semibold text-accent-text underline-offset-4 hover:underline"
               href={link.shortUrl}
               target="_blank"
               rel="noreferrer"

@@ -142,7 +142,7 @@ public static class LinkEndpoints
             // Protected links never redirect from here, cached or not: the visitor gets the password form (POST /{code}).
             if (link.PasswordHash is not null) return LinkPasswordPage.Prompt(request.HttpContext, link.Code);
 
-            var (device, _) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
+            var device = ClientInfo.DeviceOf(request);
             // A click-limited link checks and uses its limit in the database, never from the cache.
             if (link.MaxClicks is not null && await ClickLimit.GateAsync(request.HttpContext, db, link, device, log) is { } refused)
                 return refused;
@@ -182,7 +182,8 @@ public static class LinkEndpoints
     internal static async Task RecordClickAsync(AppDbContext db, ClickRecorder recorder, HttpRequest request, Link link, DateTime now,
         string? referrer, ILogger log)
     {
-        var (device, browser) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
+        var device = ClientInfo.DeviceOf(request);
+        var (_, browser) = ClientInfo.ParseUserAgent(request.Headers.UserAgent);
         if (recorder.ShouldRecord(ClientKey.For(request.HttpContext.Connection.RemoteIpAddress), link.Id, device))
         {
             try

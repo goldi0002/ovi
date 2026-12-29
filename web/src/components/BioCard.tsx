@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ExternalLink, LayoutList, Pencil, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ApiError, BIO_LIMITS, type BioPage, type BioPageInput, type OviApi } from "../api";
+import { completeUrl } from "../url";
 import { button, card, errorBox, field, fieldError, focusRing, hint, iconButton, input } from "../ui";
 import { CopyButton } from "./CopyButton";
 import { useConfirm } from "./ui/Confirm";
@@ -105,7 +106,7 @@ export function BioCard({ api, onUnauthorized }: { api: OviApi; onUnauthorized: 
                     {entry.url}
                   </p>
                 </div>
-                <p className="shrink-0 text-xs text-muted tabular-nums">
+                <p className="shrink-0 text-xs text-muted">
                   {entry.clicks} {entry.clicks === 1 ? "click" : "clicks"}
                 </p>
               </li>
@@ -186,7 +187,7 @@ function BioEditor({
       handle: handle.trim(),
       title: title.trim(),
       description: description.trim(),
-      entries: rows.map((r) => ({ ...(r.id !== undefined ? { id: r.id } : {}), label: r.label.trim(), url: r.url.trim() })),
+      entries: rows.map((r) => ({ ...(r.id !== undefined ? { id: r.id } : {}), label: r.label.trim(), url: completeUrl(r.url) })),
     };
     setBusy(true);
     setError(null);
@@ -291,7 +292,9 @@ function BioEditor({
                 <span className="sr-only">Address for link {i + 1}</span>
                 <input
                   className={input}
-                  type="url"
+                  type="text"
+                  inputMode="url"
+                  autoCapitalize="none"
                   value={row.url}
                   onChange={(e) => change(row.key, { url: e.target.value })}
                   placeholder="https://example.com/"

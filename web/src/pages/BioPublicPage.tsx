@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import type { OviApi, PublicBioPage } from "../api";
 import { EmptyState, Skeleton } from "../components/ui/primitives";
 import { AppLink, PAGES } from "../router";
-import { card, focusRing } from "../ui";
+import { button, focusRing } from "../ui";
 import { usePageTitle } from "./common";
 
 /** A link-in-bio page, as a visitor sees it. Every button goes through Ovi (/b/handle/id), which counts the click. */
 export function BioPublicPage({ api, handle }: { api: OviApi; handle: string }) {
   const [page, setPage] = useState<PublicBioPage | "missing" | "failed" | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -20,17 +21,28 @@ export function BioPublicPage({ api, handle }: { api: OviApi; handle: string }) 
     return () => {
       current = false;
     };
-  }, [api, handle]);
+  }, [api, handle, attempt]);
 
-  usePageTitle(typeof page === "object" && page ? page.title : null);
+  usePageTitle(page === "missing" ? "No page here" : typeof page === "object" && page ? page.title : null);
 
   if (page === "missing" || page === "failed")
     return (
       <main className="mx-auto w-full max-w-lg flex-1 px-4 py-16">
         <EmptyState
-          heading
+          heading="h1"
           title={page === "missing" ? "No page here" : "Couldn't load this page"}
-          description={page === "missing" ? "This address has no page. It may have been removed." : "Try again in a moment."}
+          description={page === "missing" ? "This address has no page. It may have been removed, or the address has a typo." : "Check your connection and try again."}
+          action={
+            page === "missing" ? (
+              <AppLink href={PAGES.home} className={button("primary", "md")}>
+                Make a short link
+              </AppLink>
+            ) : (
+              <button type="button" className={button("primary", "md")} onClick={() => setAttempt((n) => n + 1)}>
+                Try again
+              </button>
+            )
+          }
         />
       </main>
     );
@@ -42,7 +54,7 @@ export function BioPublicPage({ api, handle }: { api: OviApi; handle: string }) 
       ) : (
         <>
           <header className="grid gap-2 text-center">
-            <h1 className="text-2xl font-semibold tracking-tight text-balance">{page.title}</h1>
+            <h1 className="text-[2rem] leading-tight font-bold tracking-[-0.03em] text-balance font-stretch-[112%]">{page.title}</h1>
             {page.description && <p className="text-sm text-muted text-balance">{page.description}</p>}
           </header>
           <ul className="grid gap-3" aria-label="Links">
@@ -51,10 +63,10 @@ export function BioPublicPage({ api, handle }: { api: OviApi; handle: string }) 
                 <a
                   href={`/b/${encodeURIComponent(page.handle)}/${entry.id}`}
                   rel="nofollow noopener"
-                  className={`${card} flex min-h-14 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-hover ${focusRing}`}
+                  className={`flex min-h-16 items-center justify-between gap-3 rounded-full bg-surface px-7 py-3 shadow-card transition-shadow hover:shadow-card-hover ${focusRing}`}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-[0.9375rem] font-medium">{entry.label}</span>
+                    <span className="block truncate text-base font-semibold">{entry.label}</span>
                     <span className="block truncate text-xs text-muted">{entry.host}</span>
                   </span>
                   <ArrowUpRight className="size-4 shrink-0 text-muted" aria-hidden="true" />

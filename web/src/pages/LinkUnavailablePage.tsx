@@ -1,6 +1,7 @@
 import { LinkIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { button, card, container } from "../ui";
+import { Brand } from "../components/Header";
+import { button, card, container, focusRing, pageTitle } from "../ui";
 import { usePageTitle } from "./common";
 
 export type LinkState = "not-found" | "expired" | "disabled";
@@ -26,21 +27,24 @@ export function LinkUnavailablePage({ state }: { state: LinkState }) {
 
   return (
     <main className={`${container} grid min-h-dvh flex-1 place-items-center py-8 sm:py-10`}>
-      <div className={`${card} grid w-full max-w-xl justify-items-center gap-2 px-6 py-12 text-center`}>
-        <span className="mb-2 grid size-11 place-items-center rounded-xl bg-accent-soft text-accent-text [&_svg]:size-5" aria-hidden="true">
-          <LinkIcon />
-        </span>
-        <h1 ref={heading} tabIndex={-1} className="text-[1.625rem] leading-tight font-semibold tracking-[-0.02em] outline-none">
-          {title}
-        </h1>
-        <p className="text-sm text-muted">{body}</p>
-        <div className="mt-4 flex flex-wrap justify-center gap-2">
-          <a href="/" className={button("primary", "lg")}>
-            Create your own short link
-          </a>
-          <a href="/" className={button("default", "lg")}>
-            Go to Ovi home
-          </a>
+      <div className="grid w-full max-w-xl justify-items-center gap-6">
+        {/* Plain links: this page replaces the app, so its router isn't running. */}
+        <a href="/" aria-label="Ovi home" className={`rounded-full ${focusRing}`}>
+          <Brand />
+        </a>
+        <div className={`${card} grid w-full max-w-xl justify-items-center gap-2 px-6 py-12 text-center`}>
+          <span className="mb-2 grid size-12 place-items-center rounded-full bg-accent-soft text-accent-text [&_svg]:size-5" aria-hidden="true">
+            <LinkIcon />
+          </span>
+          <h1 ref={heading} tabIndex={-1} className={`${pageTitle} outline-none`}>
+            {title}
+          </h1>
+          <p className="text-sm text-muted">{body}</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <a href="/" className={button("primary", "lg")}>
+              Create your own short link
+            </a>
+          </div>
         </div>
       </div>
     </main>

@@ -12,6 +12,7 @@
 | `SafeBrowsing:ApiKey` | `SafeBrowsing__ApiKey` | none | Google Safe Browsing API key. When it's missing or blank, the check is off. See [Abuse protection](abuse-protection.md#abuse-protection) |
 | `SafeBrowsing:TimeoutSeconds` | `SafeBrowsing__TimeoutSeconds` | `3` | How long to wait for Google before allowing the link. Minimum `1`; a value that isn't a whole number falls back to `3` |
 | `App:PublicBaseUrl` | `App__PublicBaseUrl` | none (`RENDER_EXTERNAL_URL` on Render) | **Set in production.** Base for short URLs and QR codes. If neither is set, they're built from the request's Host header, which clients control. |
+| `App:TwitterHandle` | `App__TwitterHandle` | none | The site's account on X, such as `@getovi`. Share cards name it as the site's account; left out when it isn't set or isn't a valid handle |
 | — | `DATABASE_URL` | none | **Required in production.** Postgres URL or Npgsql connection string for app traffic (Neon: pooled endpoint) |
 | — | `DATABASE_URL_UNPOOLED` | `DATABASE_URL` | Connection used to run migrations (Neon: direct endpoint) |
 | `ConnectionStrings:Default` | `ConnectionStrings__Default` | none (local Postgres in Development) | Fallback when `DATABASE_URL` isn't set |

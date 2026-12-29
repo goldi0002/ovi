@@ -1,5 +1,5 @@
 import { Check, Copy } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { button, iconButton } from "../ui";
 import { useToast } from "./ui/Toast";
 
@@ -13,9 +13,10 @@ interface Props {
   ariaLabel?: string;
   size?: "sm" | "md";
   className?: string;
+  buttonRef?: Ref<HTMLButtonElement>;
 }
 
-export function CopyButton({ text, label = "Copy", primary = false, iconOnly = false, ariaLabel, size = "sm", className = "" }: Props) {
+export function CopyButton({ text, label = "Copy", primary = false, iconOnly = false, ariaLabel, size = "sm", className = "", buttonRef }: Props) {
   const [copied, setCopied] = useState(false);
   const notify = useToast();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -37,6 +38,7 @@ export function CopyButton({ text, label = "Copy", primary = false, iconOnly = f
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       className={`${iconOnly ? iconButton : button(primary ? "primary" : "default", size)} ${className}`}
       onClick={copy}

@@ -13,6 +13,10 @@ public static partial class ClientInfo
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BotPattern();
 
+    /// <summary>The visitor's device. A HEAD request is a program checking the link, not a person opening it, so it is a bot.</summary>
+    public static string DeviceOf(HttpRequest request) =>
+        Infrastructure.HeadRequests.IsHead(request.HttpContext) ? BotDevice : ParseUserAgent(request.Headers.UserAgent).Device;
+
     public static (string Device, string? Browser) ParseUserAgent(string? userAgent)
     {
         if (string.IsNullOrWhiteSpace(userAgent)) return ("Other", null);

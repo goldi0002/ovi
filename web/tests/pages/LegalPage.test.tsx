@@ -40,7 +40,10 @@ describe("Privacy policy and terms", () => {
     await user.click(screen.getAllByRole("button", { name: "Sign in" })[0]);
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByText(/By continuing you agree/)).toBeInTheDocument();
-    expect(dialog.getByRole("link", { name: "Terms of use" })).toHaveAttribute("target", "_blank");
+    expect(dialog.getByRole("link", { name: "terms" })).toHaveAttribute("href", PAGES.terms);
+    expect(dialog.getByRole("link", { name: "terms" })).toHaveAttribute("target", "_blank");
+    expect(dialog.getByRole("link", { name: "privacy policy" })).toHaveAttribute("href", PAGES.privacy);
+    expect(dialog.getByRole("link", { name: "privacy policy" })).toHaveAttribute("target", "_blank");
   });
 
   it("is reachable offline-shell wise: the service worker knows both pages", async () => {

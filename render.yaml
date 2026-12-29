@@ -54,6 +54,9 @@ services:
       # Comma-separated verified emails that get the Admin dashboard when signed in.
       - key: Auth__AdminEmails
         sync: false
+      # The site's account on X, e.g. "@yourname", named in the cards shown when a page is shared.
+      # - key: App__TwitterHandle
+      #   sync: false
       # Encrypt the sign-in key ring stored in the database: add a secret file in the Render dashboard and set
       # these to its path (e.g. /etc/secrets/dp.pfx) and password. Without them the keys are stored unencrypted.
       # - key: DataProtection__CertificatePath

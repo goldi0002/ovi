@@ -43,10 +43,10 @@ export function Dialog({ title, description, onClose, children, size = "md", clo
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             {icon}
-            <h2 id={titleId} className="text-[1.0625rem] leading-snug font-semibold tracking-[-0.01em]">
+            <h2 id={titleId} className="text-xl leading-snug font-bold tracking-[-0.02em] font-stretch-[108%]">
               {title}
             </h2>
-            {description && <div className="mt-1 text-[0.8125rem] text-muted">{description}</div>}
+            {description && <div className="mt-1.5 text-sm text-muted">{description}</div>}
           </div>
           <button
             type="button"

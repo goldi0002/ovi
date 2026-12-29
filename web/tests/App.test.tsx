@@ -80,7 +80,7 @@ describe("App", () => {
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com/new");
-    await user.click(screen.getByRole("button", { name: "Code, expiry, click limit, password and tags" }));
+    await user.click(screen.getByRole("button", { name: /^Link options/ }));
     await user.type(screen.getByLabelText(/Custom code/), "fresh");
     await user.click(screen.getByRole("button", { name: "Shorten URL" }));
 
@@ -98,7 +98,7 @@ describe("App", () => {
     const user = await renderApp();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com");
-    await user.click(screen.getByRole("button", { name: "Code, expiry, click limit, password and tags" }));
+    await user.click(screen.getByRole("button", { name: /^Link options/ }));
     await user.type(screen.getByLabelText(/Custom code/), "taken");
     await user.click(screen.getByRole("button", { name: "Shorten URL" }));
 
@@ -110,7 +110,7 @@ describe("App", () => {
     const user = await renderApp();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com/private");
-    await user.click(screen.getByRole("button", { name: "Code, expiry, click limit, password and tags" }));
+    await user.click(screen.getByRole("button", { name: /^Link options/ }));
     const password = screen.getByLabelText(/^Password/);
     expect(password).toHaveAttribute("type", "password");
     await user.type(password, "open sesame");
@@ -132,7 +132,7 @@ describe("App", () => {
     const user = await renderApp();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com/private");
-    const toggle = screen.getByRole("button", { name: "Code, expiry, click limit, password and tags" });
+    const toggle = screen.getByRole("button", { name: /^Link options/ });
     await user.click(toggle);
     await user.type(screen.getByLabelText(/^Password/), "open sesame");
     await user.click(toggle);
@@ -144,14 +144,43 @@ describe("App", () => {
     expect(JSON.parse(String(post[1]!.body))).toMatchObject({ password: "open sesame" });
   });
 
+  it("sends every option after the panel is folded away, and says how many are set", async () => {
+    const { fetchMock } = fakeApi({ user: ada });
+    const user = await renderApp();
+
+    await user.type(screen.getByLabelText("Long URL"), "https://example.com/sale");
+    const toggle = screen.getByRole("button", { name: "Link options" });
+    await user.click(toggle);
+    await user.type(screen.getByLabelText(/Custom code/), "sale");
+    await user.type(screen.getByLabelText(/Click limit/), "5");
+    await user.click(toggle);
+    expect(toggle).toHaveAccessibleName("Link options 2 set");
+    await user.click(screen.getByRole("button", { name: "Shorten URL" }));
+
+    await screen.findByRole("region", { name: "New short link" });
+    const post = fetchMock.mock.calls.find(([u, init]) => init?.method === "POST" && String(u) === "/api/links")!;
+    expect(JSON.parse(String(post[1]!.body))).toMatchObject({ customCode: "sale", maxClicks: 5 });
+    expect(toggle).toHaveAccessibleName("Link options");
+  });
+
+  it("moves focus past the menu with Skip to content", async () => {
+    fakeApi({ user: ada });
+    const user = await renderApp();
+    await user.tab();
+    const skip = screen.getByRole("button", { name: "Skip to content" });
+    expect(skip).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toContainElement(screen.getByRole("main"));
+  });
+
   it("doesn't let visitors set a password", async () => {
     const { fetchMock } = fakeApi();
     const user = await renderApp();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com");
-    await user.click(screen.getByRole("button", { name: "Code, expiry, click limit, password and tags" }));
-    expect(screen.getByLabelText(/^Password/)).toBeDisabled();
-    expect(screen.getByText("Sign in to protect a link with a password.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Link options/ }));
+    expect(screen.queryByLabelText(/^Password/)).not.toBeInTheDocument();
+    expect(screen.getByText(/to choose your own code, limit clicks, set a password and add tags/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Shorten URL" }));
 
     await screen.findByRole("region", { name: "New short link" });
@@ -165,13 +194,15 @@ describe("App", () => {
     await openLinks(user);
 
     // Cancelling keeps the link.
-    await user.click(await screen.findByRole("button", { name: "Delete /gone" }));
+    await user.click(await screen.findByRole("button", { name: "More actions for /gone" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete /gone" }));
     await user.click(within(screen.getByRole("dialog", { name: "Delete /gone?" })).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete /gone" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "More actions for /gone" })).toHaveFocus();
     expect(store).toHaveLength(1);
 
-    await user.click(screen.getByRole("button", { name: "Delete /gone" }));
+    await user.click(screen.getByRole("button", { name: "More actions for /gone" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete /gone" }));
     await user.click(within(screen.getByRole("dialog", { name: "Delete /gone?" })).getByRole("button", { name: "Delete link" }));
 
     await screen.findByText(/No links yet/);
@@ -246,10 +277,10 @@ describe("App", () => {
     const { fetchMock } = fakeApi();
     const user = await renderApp();
 
-    await user.click(screen.getByRole("button", { name: "Code, expiry, click limit, password and tags" }));
-    expect(screen.getByLabelText(/Custom code/)).toBeDisabled();
-    expect(screen.getByText("Sign in to choose your own code.")).toBeInTheDocument();
-    expect(screen.getByText(/Free, no account needed. Links last 30 days/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Link options/ }));
+    expect(screen.queryByLabelText(/Custom code/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Expires/)).toBeEnabled();
+    expect(screen.getByText(/Links last 30 days without an account/)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Long URL"), "https://example.com/later");
     await user.click(screen.getByRole("button", { name: "Shorten URL" }));

@@ -45,7 +45,7 @@ describe("click limit on the create card", () => {
     render(<App />);
     await screen.findByLabelText("Long URL");
     const u = userEvent.setup();
-    await u.click(screen.getByRole("button", { name: "Code, expiry, click limit, password and tags" }));
+    await u.click(screen.getByRole("button", { name: /^Link options/ }));
     return { ...api, u };
   }
 
@@ -73,11 +73,10 @@ describe("click limit on the create card", () => {
     expect(JSON.parse(String(post[1]!.body))).not.toHaveProperty("maxClicks");
   });
 
-  it("is turned off without an account, and says why", async () => {
+  it("isn't offered without an account, and says how to get it", async () => {
     await open(null);
-    const limit = screen.getByLabelText(/Click limit/);
-    expect(limit).toBeDisabled();
-    expect(limit).toHaveAccessibleDescription("Sign in to limit how many times a link opens.");
+    expect(screen.queryByLabelText(/Click limit/)).not.toBeInTheDocument();
+    expect(screen.getByText(/to choose your own code, limit clicks, set a password and add tags/)).toBeInTheDocument();
   });
 });
 

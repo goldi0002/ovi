@@ -1,3 +1,5 @@
+import { FAQ_ITEMS } from "@/components/Faq";
+
 // What a crawler or answer engine reads without running the UI: the head of index.html and its no-JavaScript fallback.
 // vitest runs in Node, but the web build has no Node types.
 async function indexHtml(): Promise<string> {
@@ -30,10 +32,16 @@ describe("home page for crawlers", () => {
       expect(text).toContain(`href="${href}"`);
   });
 
-  it("keeps the structured data valid JSON and answers 'Can I run Ovi myself?'", async () => {
+  it("keeps the structured data valid JSON, with the same questions and answers as the page", async () => {
     const html = await indexHtml();
-    const json = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1]!) as { "@graph": { "@type": string; mainEntity?: { name: string }[] }[] };
-    const faq = json["@graph"].find((n) => n["@type"] === "FAQPage")!;
-    expect(faq.mainEntity!.map((q) => q.name)).toContain("Can I run Ovi myself?");
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json"([^>]*)>([\s\S]*?)<\/script>/g)];
+    expect(blocks).toHaveLength(2);
+    expect((JSON.parse(blocks[0]![2]!) as { "@graph": { "@type": string }[] })["@graph"].map((n) => n["@type"])).toEqual(["WebSite", "WebApplication"]);
+    // The server finds the questions by this id, to leave them out of the other pages.
+    expect(blocks[1]![1]).toBe(' id="faq-data"');
+    const faq = JSON.parse(blocks[1]![2]!) as { "@type": string; mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
+    expect(faq["@type"]).toBe("FAQPage");
+    expect(faq.mainEntity.map((q) => ({ q: q.name, a: q.acceptedAnswer.text }))).toEqual(FAQ_ITEMS);
+    expect(FAQ_ITEMS.map((i) => i.q)).toContain("Can I run Ovi myself?");
   });
 });

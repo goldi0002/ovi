@@ -129,7 +129,7 @@ public sealed class WebUiTests
         var res = await client.GetAsync(path);
         var origin = res.RequestMessage!.RequestUri!.GetLeftPart(UriPartial.Authority);
         var body = await res.Content.ReadAsStringAsync();
-        var meta = Ovi.Api.Infrastructure.WebUiSetup.GuidePages[path];
+        var meta = Ovi.Api.Infrastructure.PageMeta.Guides[path];
 
         Assert.AreEqual(HttpStatusCode.OK, res.StatusCode);
         Assert.IsFalse(res.Headers.Contains("X-Robots-Tag"));
@@ -149,13 +149,13 @@ public sealed class WebUiTests
     {
         using var factory = new OviApiFactory(webRoot: FakeBuiltUi());
         var client = factory.CreateUnauthedClient();
-        foreach (var path in new[] { "/", "/self-host", "/privacy" })
+        foreach (var (path, image) in new[] { ("/", "/og.png"), ("/self-host", "/og/self-host.png"), ("/privacy", "/og.png") })
         {
             var res = await client.GetAsync(path);
             var origin = res.RequestMessage!.RequestUri!.GetLeftPart(UriPartial.Authority);
             var body = await res.Content.ReadAsStringAsync();
-            Assert.Contains($"<meta property=\"og:image\" content=\"{origin}/og.png\">", body, path);
-            Assert.Contains($"<meta name=\"twitter:image\" content=\"{origin}/og.png\">", body, path);
+            Assert.Contains($"<meta property=\"og:image\" content=\"{origin}{image}\">", body, path);
+            Assert.Contains($"<meta name=\"twitter:image\" content=\"{origin}{image}\">", body, path);
         }
     }
 

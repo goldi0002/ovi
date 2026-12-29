@@ -12,6 +12,7 @@ A signed-in user can publish one page of up to 20 links, shown at `/b/{handle}`:
 - **Clicks are counted like short links.** Bots and repeat clicks within 30 seconds (`Clicks:DedupeSeconds`) are skipped. Changing where an entry points restarts its count; an entry sent with its `id` and the same address keeps it.
 - **Cost.** Saving a page costs one permit from the create budget, plus one for each further new or changed destination, because each is looked up like a new link.
 - **Search engines.** The page is marked `noindex` and isn't in the sitemap.
+- **Share card.** Posted on X, WhatsApp or another app, the page shows its own title and description, with Ovi's share image. The title, description and links are also in the HTML for readers without JavaScript.
 - **Browser session only.** Managing the page from an API key gets 403. It is included in [your data export](account-data.md) and deleted with the account.
 
 ## Calls

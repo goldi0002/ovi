@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.Net.Http.Headers;
+using Ovi.Api.Data;
+using Ovi.Api.Links;
+using Ovi.Api.Security;
 
 namespace Ovi.Api.Infrastructure;
 
@@ -8,42 +11,16 @@ namespace Ovi.Api.Infrastructure;
 /// Serves the React UI (built into wwwroot from /web) at "/". Vite's hashed /assets files
 /// are cached for a year; index.html is always revalidated so deploys show up immediately.
 /// </summary>
-public static class WebUiSetup
+public static partial class WebUiSetup
 {
+    /// <summary>Pages that search engines may index, besides the home page: the guides, the privacy policy and the terms.</summary>
+    public static readonly string[] PublicPages = [.. PageMeta.Guides.Keys, "/privacy", "/terms"];
+
     /// <summary>
     /// Paths the React app handles itself; each returns index.html. A one-segment page must also be a
     /// reserved code (see CodeGenerator); pages under /links need not be, since codes never contain "/".
     /// </summary>
-    /// <summary>
-    /// Public pages with something to say to a search engine: each gets its own title, description and
-    /// canonical link in the HTML the server sends, since a crawler may not run the UI to find them.
-    /// </summary>
-    public static readonly IReadOnlyDictionary<string, PageMeta> GuidePages = new Dictionary<string, PageMeta>
-    {
-        ["/qr-code-generator"] = new(
-            "Free QR code generator with a short link — no sign-up · Ovi",
-            "Make a QR code for any URL in a second, free and without an account. It points to a short link, so it scans easily and you can see how often it was scanned."),
-        ["/self-host"] = new(
-            "Self-host a URL shortener with Docker · Ovi",
-            "Run your own URL shortener with QR codes and click stats that don't track people. One container and a Postgres database, with Docker Compose, in about two minutes."),
-        ["/utm-link-builder"] = new(
-            "Free UTM link builder with a short link and QR code · Ovi",
-            "Add utm_source, utm_medium and utm_campaign to any URL, then shorten it and get a QR code. Free, no sign-up, and the click stats don't track people."),
-        ["/bitly-alternative"] = new(
-            "A Bitly alternative that doesn't track your visitors · Ovi",
-            "Ovi is a free, open-source URL shortener with QR codes and click stats that store no IP addresses. Use it hosted, or run your own copy with Docker."),
-        ["/url-shortener-api"] = new(
-            "A free URL shortener API with curl examples · Ovi",
-            "Create, list, edit and measure short links over HTTP with a personal API key. Free, JSON in and out, with curl examples for every call."),
-    };
-
-    /// <summary>What a search engine or a shared link should read about a page: its title and description.</summary>
-    public sealed record PageMeta(string Title, string Description);
-
-    /// <summary>Pages that search engines may index, besides the home page: the guides, the privacy policy and the terms.</summary>
-    public static readonly string[] PublicPages = [.. GuidePages.Keys, "/privacy", "/terms"];
-
-    public static readonly string[] Pages = ["/", "/links", "/links/analytics", "/links/qr-codes", "/admin", "/report", "/profile", "/privacy", "/terms", .. GuidePages.Keys];
+    public static readonly string[] Pages = ["/", "/links", "/links/analytics", "/links/qr-codes", "/admin", "/report", "/profile", "/privacy", "/terms", .. PageMeta.Guides.Keys];
 
     public static void UseOviWebUi(this WebApplication app)
     {
@@ -82,8 +59,19 @@ public static class WebUiSetup
         foreach (var page in Pages)
             app.MapGet(page, ServeIndex).ExcludeFromDescription();
 
-        // A link-in-bio page. The UI shows it; ServeIndex marks it noindex, since it isn't in PublicPages.
-        app.MapGet("/b/{handle:regex(^[A-Za-z0-9_-]{{3,32}}$)}", ServeIndex).ExcludeFromDescription();
+        // A link-in-bio page. The UI shows it; RenderIndex marks it noindex, since it isn't in PublicPages. Its own title and
+        // links go into the HTML too, since these pages are made to be shared and link previews don't run the UI.
+        app.MapGet("/b/{handle:regex(^[A-Za-z0-9_-]{{3,32}}$)}", async (string handle, HttpContext ctx, ShortUrlBuilder urls, AppDbContext db, ILogger<WebUiIndex> log) =>
+        {
+            PageMeta? meta = null;
+            try { meta = await BioEndpoints.ShareMetaAsync(db, handle); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The page still loads, and says itself that its links couldn't be read.
+                log.LogWarning(ex, "Couldn't read a bio page for its share card");
+            }
+            return RenderIndex(ctx, urls, indexHtml, meta: meta);
+        }).RequireRateLimiting(RateLimits.Redirect).ExcludeFromDescription();
 
         // robots.txt and sitemap.xml are built per request so the URLs are right on whatever
         // address this server answers on: no domain is baked into the build.
@@ -91,16 +79,14 @@ public static class WebUiSetup
         {
             ctx.Response.Headers[HeaderNames.CacheControl] = "public, max-age=3600";
             return Results.Text($"""
-                # Ovi, a URL shortener. The home page is public; the API and account pages are not.
+                # Ovi, a URL shortener. Pages that aren't for search say so themselves (X-Robots-Tag: noindex), which a
+                # crawler can only read if it may fetch them, so they are not listed here.
                 User-agent: *
                 Allow: /
                 Disallow: /api/
                 Disallow: /auth/
-                Disallow: /links
-                Disallow: /admin
-                Disallow: /report
 
-                # Answer engines are welcome to read and cite the home page.
+                # Answer engines are welcome to read and cite the public pages.
                 User-agent: GPTBot
                 User-agent: OAI-SearchBot
                 User-agent: ChatGPT-User
@@ -110,9 +96,6 @@ public static class WebUiSetup
                 Allow: /
                 Disallow: /api/
                 Disallow: /auth/
-                Disallow: /links
-                Disallow: /admin
-                Disallow: /report
 
                 Sitemap: {Origin(ctx)}/sitemap.xml
                 """, "text/plain; charset=utf-8");
@@ -161,7 +144,7 @@ public static class WebUiSetup
     /// let a caller serve the same page under another status, as the dead-link page does.
     /// </summary>
     internal static IResult RenderIndex(HttpContext ctx, ShortUrlBuilder urls, string indexHtml,
-        string? extraHead = null, int? status = null, string cacheControl = "no-cache")
+        string? extraHead = null, int? status = null, string cacheControl = "no-cache", PageMeta? meta = null)
     {
         var headers = ctx.Response.Headers;
         headers[HeaderNames.CacheControl] = cacheControl;
@@ -176,29 +159,45 @@ public static class WebUiSetup
         // deployment, so they are added here rather than baked into the build.
         var origin = Origin(ctx);
         var html = indexHtml;
-        var extra = $"<meta property=\"og:image\" content=\"{origin}/og.png\"><meta property=\"og:image:width\" content=\"1200\">" +
-                    $"<meta property=\"og:image:height\" content=\"630\"><meta property=\"og:image:alt\" content=\"{OgImageAlt}\">" +
-                    $"<meta name=\"twitter:image\" content=\"{origin}/og.png\">";
-        if (GuidePages.TryGetValue(ctx.Request.Path.Value!, out var meta))
-        {
-            html = Retitle(html, meta);
-            var url = origin + ctx.Request.Path.Value;
-            extra += $"<link rel=\"canonical\" href=\"{url}\"><meta property=\"og:url\" content=\"{url}\">";
-        }
-        else if (isHome)
-        {
-            extra += $"<link rel=\"canonical\" href=\"{origin}/\"><meta property=\"og:url\" content=\"{origin}/\">";
-        }
+        var path = ctx.Request.Path.Value!;
+        meta ??= PageMeta.For(path);
+        // The questions are on the home page only, and structured data must describe the page it is on.
+        if (!isHome) html = FaqData().Replace(html, "");
+        if (meta is not null) html = Describe(html, meta);
+
+        var image = origin + (meta?.Image ?? PageMeta.DefaultImage);
+        var imageAlt = WebUtility.HtmlEncode(meta?.ImageAlt ?? PageMeta.DefaultImageAlt);
+        var extra = $"<meta property=\"og:image\" content=\"{image}\"><meta property=\"og:image:width\" content=\"1200\">" +
+                    $"<meta property=\"og:image:height\" content=\"630\"><meta property=\"og:image:alt\" content=\"{imageAlt}\">" +
+                    $"<meta name=\"twitter:image\" content=\"{image}\"><meta name=\"twitter:image:alt\" content=\"{imageAlt}\">";
+        if (TwitterHandle(ctx.RequestServices.GetRequiredService<IConfiguration>()) is { } handle)
+            extra += $"<meta name=\"twitter:site\" content=\"{handle}\">";
+        if (isHome || PublicPages.Contains(path))
+            extra += $"<link rel=\"canonical\" href=\"{origin}{path}\"><meta property=\"og:url\" content=\"{origin}{path}\">";
 
         html = html.Replace("</head>", extra + extraHead + "</head>", StringComparison.OrdinalIgnoreCase);
 
         return Results.Text(html, "text/html; charset=utf-8", System.Text.Encoding.UTF8, status);
     }
 
-    private const string OgImageAlt = "Ovi: short links with QR codes and click stats that don't track people";
+    /// <summary>App:TwitterHandle as "@name", or null when it isn't set or isn't a handle.</summary>
+    internal static string? TwitterHandle(IConfiguration config)
+    {
+        var name = config["App:TwitterHandle"]?.Trim().TrimStart('@');
+        return name is not null && Handle().IsMatch(name) ? "@" + name : null;
+    }
 
-    /// <summary>Swaps the page's title and description (and the share-card copies of them) for a guide page's own.</summary>
-    private static string Retitle(string html, PageMeta meta)
+    [GeneratedRegex(@"\A[A-Za-z0-9_]{1,15}\z")]
+    private static partial Regex Handle();
+
+    [GeneratedRegex("""\s*<script type="application/ld\+json" id="faq-data">.*?</script>""", RegexOptions.Singleline)]
+    private static partial Regex FaqData();
+
+    [GeneratedRegex("<noscript>.*?</noscript>", RegexOptions.Singleline)]
+    private static partial Regex Noscript();
+
+    /// <summary>Swaps the title, the description (and the share-card copies of them) and the no-JavaScript text for the page's own.</summary>
+    private static string Describe(string html, PageMeta meta)
     {
         var title = WebUtility.HtmlEncode(meta.Title);
         var description = WebUtility.HtmlEncode(meta.Description);
@@ -210,7 +209,7 @@ public static class WebUiSetup
                  })
             html = Regex.Replace(html, $"""<meta\s+{attribute}="{name}"\s+content="[^"]*"\s*/?>""",
                 _ => $"""<meta {attribute}="{name}" content="{value}" />""");
-        return html;
+        return Noscript().Replace(html, _ => $"<noscript>{meta.Body}</noscript>");
     }
 
     /// <summary>The address this request arrived on, which is the address crawlers should see.</summary>

@@ -16,7 +16,8 @@ theme:
   # No Google Fonts, so reading the docs doesn't send a request to Google. (The repository link in the header still
   # asks GitHub for its star count, and the badges on the home page come from their own services.)
   font: false
-  logo: ovi-logo.png
+  logo: ovi-icon.svg
+  favicon: ovi-icon.svg
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default

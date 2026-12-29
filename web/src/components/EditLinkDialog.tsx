@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ApiError, MAX_CLICK_LIMIT, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, type Link, type OviApi, type UpdateLinkInput } from "../api";
 import { isoToLocalInput, localInputToIso, parseClickLimit, usesLeftText } from "../format";
 import { sameTags } from "../tags";
+import { completeUrl } from "../url";
 import { button, errorBox, field, fieldError, hint, input } from "../ui";
 import { useToast } from "./ui/Toast";
 import { Dialog } from "./ui/Dialog";
@@ -40,7 +41,7 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
   /** Only what changed, so an untouched expiry isn't re-sent (and re-checked) at minute precision. */
   function changes(): UpdateLinkInput {
     const input: UpdateLinkInput = {};
-    if (url.trim() !== link.url) input.url = url.trim();
+    if (completeUrl(url) !== link.url) input.url = completeUrl(url);
     if (expiresAt !== originalExpiry) {
       if (expiresAt) input.expiresAt = localInputToIso(expiresAt);
       else input.clearExpiry = true;
@@ -101,7 +102,8 @@ export function EditLinkDialog({ api, link, onClose, onSaved, onUnauthorized }: 
           <label className={field}>
             <span>Destination URL</span>
             <input
-              type="url"
+              type="text"
+              autoCapitalize="none"
               inputMode="url"
               autoComplete="off"
               spellCheck={false}
