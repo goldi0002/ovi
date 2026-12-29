@@ -5,10 +5,10 @@ public class User
 {
     public int Id { get; set; }
 
-    /// <summary>"google" or "github".</summary>
+    /// <summary>The provider of the latest sign-in: "google" or "github". Every way in is a <see cref="UserLogin"/>.</summary>
     public required string Provider { get; set; }
 
-    /// <summary>The provider's stable id for this person (Google's "sub", GitHub's numeric id).</summary>
+    /// <summary>The latest sign-in's id at <see cref="Provider"/>. Look accounts up through <see cref="UserLogin"/>, not by this.</summary>
     public required string ProviderKey { get; set; }
 
     public required string Name { get; set; }

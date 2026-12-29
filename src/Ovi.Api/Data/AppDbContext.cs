@@ -6,6 +6,7 @@ namespace Ovi.Api.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IDataProtectionKeyContext
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<UserLogin> UserLogins => Set<UserLogin>();
 
     /// <summary>Keys that encrypt sign-in cookies, kept in the database so restarts and deploys don't sign everyone out.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
@@ -43,11 +44,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         link.ToTable(t => t.HasCheckConstraint("CK_Links_Tags_Count", $"cardinality(\"Tags\") <= {Ovi.Api.Links.LinkRules.MaxTags}"));
 
         var user = modelBuilder.Entity<User>();
-        user.HasIndex(u => new { u.Provider, u.ProviderKey }).IsUnique();
+        user.HasIndex(u => new { u.Provider, u.ProviderKey });
         user.Property(u => u.Provider).HasMaxLength(16);
         user.Property(u => u.ProviderKey).HasMaxLength(64);
         user.Property(u => u.Name).HasMaxLength(Ovi.Api.Accounts.UserSignIn.MaxNameLength);
         user.Property(u => u.Email).HasMaxLength(320);
+
+        var login = modelBuilder.Entity<UserLogin>();
+        // One identity opens one account, whatever two sign-ins at once try to do.
+        login.HasKey(l => new { l.Provider, l.ProviderKey });
+        login.HasOne<User>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+        login.HasIndex(l => l.UserId);
+        login.HasIndex(l => l.Email);
+        login.Property(l => l.Provider).HasMaxLength(16);
+        login.Property(l => l.ProviderKey).HasMaxLength(64);
+        login.Property(l => l.Email).HasMaxLength(320);
 
         var apiKey = modelBuilder.Entity<ApiKey>();
         apiKey.HasOne<User>().WithMany().HasForeignKey(k => k.UserId).OnDelete(DeleteBehavior.Cascade);

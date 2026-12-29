@@ -10,7 +10,7 @@ How the role checks work:
 - **Checked on every request.** The session holds just an account id. Each `/api` request loads the account and checks it against the current `Auth__AdminEmails`, so removing an email (and redeploying) or suspending a user takes effect on their next request, not when their cookie expires.
 - **Guarded by one group.** Every `/api/admin` route is in a single route group behind an admin-only filter: 401 without credentials, 403 for signed-in non-admins. A test fails if any admin route is missing it.
 - **Suspended users:**
-  - They are signed out and refused on every API call, and can't sign in again.
+  - They are signed out and refused on every API call, and can't sign in again, with either provider: accounts with the same verified email are [joined](sign-in.md), and a suspension of one applies to all. If two accounts were left apart because each has a link-in-bio page, restore both.
   - Their links return 410 until an admin restores them.
   - Admins can't suspend themselves or another admin; take the email off the list first.
 

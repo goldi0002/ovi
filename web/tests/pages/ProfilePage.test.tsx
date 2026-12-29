@@ -32,6 +32,13 @@ describe("Profile page", () => {
     expect(main.getByText("Total clicks").closest("div")).toHaveTextContent("8");
     expect(main.getByText("Member since")).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe("Profile · Ovi"));
+    expect(main.queryByText(/both open this account/)).toBeNull();
+  });
+
+  it("says so when Google and GitHub both open the account", async () => {
+    fakeApi({ user: ada, signIns: ["github", "google"] });
+    await openProfile();
+    expect(await screen.findByText(/You can sign in with Google or GitHub: both open this account\./)).toBeInTheDocument();
   });
 
   it("marks an admin account", async () => {

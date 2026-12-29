@@ -16,12 +16,13 @@ public record SessionUser(string Name, string? Email, string Provider, bool IsAd
 public record SessionResponse(SessionUser? User, bool Admin, IReadOnlyList<string> Providers, int AnonymousLinkDays);
 
 /// <summary>The account page: who you are and a few totals for your links.</summary>
-/// <param name="Provider">"google" or "github".</param>
+/// <param name="Provider">The provider of your latest sign-in: "google" or "github".</param>
+/// <param name="SignIns">Every provider that opens this account.</param>
 /// <param name="Links">Links you have made and not deleted.</param>
 /// <param name="ActiveLinks">Of those, the ones that haven't expired.</param>
 /// <param name="TotalClicks">Clicks on those links.</param>
 public record ProfileResponse(
-    string Name, string? Email, string Provider, bool IsAdmin, DateTime CreatedAt, DateTime LastLoginAt,
+    string Name, string? Email, string Provider, IReadOnlyList<string> SignIns, bool IsAdmin, DateTime CreatedAt, DateTime LastLoginAt,
     int Links, int ActiveLinks, long TotalClicks);
 
 public static class AuthEndpoints
@@ -71,7 +72,9 @@ public static class AuthEndpoints
                 Clicks = g.Sum(l => (long)l.Clicks),
             }).FirstOrDefaultAsync();
 
-            return Results.Ok(new ProfileResponse(user.Name, user.Email, user.Provider, caller is Caller.Admin, user.CreatedAt, user.LastLoginAt,
+            var signIns = await db.UserLogins.Where(l => l.UserId == id).Select(l => l.Provider).Distinct().OrderBy(p => p).ToListAsync();
+
+            return Results.Ok(new ProfileResponse(user.Name, user.Email, user.Provider, signIns, caller is Caller.Admin, user.CreatedAt, user.LastLoginAt,
                 totals?.Links ?? 0, await mine.CountAsync(Link.WorkingAt(now)), totals?.Clicks ?? 0));
         })
         .RequireRateLimiting(RateLimits.Read)
