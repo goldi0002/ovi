@@ -9,13 +9,32 @@
 
 **A URL shortener you can run yourself**, with QR codes and click stats that don't track people. One container and a Postgres database, on amd64 or ARM64.
 
-Try it at **[getovi.link](https://getovi.link)**, or [run your own in two minutes](#quick-start). The full documentation is at **<https://goldi0002.github.io/ovi/>**.
-
-[![Try it live](https://img.shields.io/badge/try%20it-getovi.link-black)](https://getovi.link)
-[![Documentation](https://img.shields.io/badge/read%20the-docs-526CFE)](https://goldi0002.github.io/ovi/)
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/goldi0002/ovi)
+**[Try it live at getovi.link](https://getovi.link)** (no account needed) · **[Run your own](#quick-start)** · **[Documentation](https://goldi0002.github.io/ovi/)**
 
 ![Shortening a link on Ovi: the short link, its QR code, and Copy, Open, QR code and Style QR buttons](docs/screenshots/home.png)
+
+## Quick start
+
+You need Docker with Compose. Nothing to build.
+
+```bash
+curl -O https://raw.githubusercontent.com/goldi0002/ovi/main/docker-compose.yml
+curl -o .env https://raw.githubusercontent.com/goldi0002/ovi/main/.env.example
+# Edit .env: set OVI_PUBLIC_URL, OVI_API_KEY (openssl rand -hex 32) and POSTGRES_PASSWORD (openssl rand -hex 24)
+docker compose up -d
+```
+
+Ovi is then on http://localhost:8080. Sign in as the admin with **Sign in → Admin? Use an API key** and the `OVI_API_KEY` value. Upgrading is `docker compose pull && docker compose up -d`.
+
+## Why Ovi
+
+- **Small to run.** One container and Postgres. The web app, the API and the QR codes are all in that container.
+- **Your visitors aren't tracked.** A click stores the time, the referring site's name, a device type and a browser type. No IP addresses and no full user agents, by design.
+- **Useful on day one.** A web UI, a QR code for every link and click stats come built in, with no plugins or separate web client.
+
+Choose [Shlink](https://getshlink.org) for a mature, API-first service with many integrations, or [YOURLS](https://yourls.org) for its plugin ecosystem. The [full comparison](https://goldi0002.github.io/ovi/#why-ovi) has sources for each point.
+
+## Screenshots
 
 | Your links | Click stats, in dark mode |
 |---|---|
@@ -30,23 +49,14 @@ Try it at **[getovi.link](https://getovi.link)**, or [run your own in two minute
 - **A QR code for every link**, and a style editor in your browser: your colours, a size and a centre logo, as SVG or PNG.
 - **Link in bio**: one public page of up to 20 counted links.
 - **An HTTP API** with personal API keys, plus an admin API key.
+- **A [command-line tool](https://goldi0002.github.io/ovi/cli/) and a [browser extension](https://goldi0002.github.io/ovi/extension/)** that work with your own server.
+- **Campaign tags (UTM)** added as you shorten.
 - **An admin dashboard**: users, links, totals, suspending accounts and a queue of reported links.
 - **Abuse protection**: rate limits, a blocklist, an optional Google Safe Browsing check and a public **Report a link** page.
 - **Your data is yours**: download everything as JSON, or delete your account.
 - **Small and stateless**: one container, all data in Postgres, migrations on start. Several instances can share one database.
 
-How Ovi compares with Shlink, YOURLS and Dub is on the [documentation home page](https://goldi0002.github.io/ovi/#why-ovi).
-
-## Quick start
-
-```bash
-curl -O https://raw.githubusercontent.com/goldi0002/ovi/main/docker-compose.yml
-curl -o .env https://raw.githubusercontent.com/goldi0002/ovi/main/.env.example
-# Edit .env: set OVI_PUBLIC_URL, OVI_API_KEY (openssl rand -hex 32) and POSTGRES_PASSWORD (openssl rand -hex 24)
-docker compose up -d
-```
-
-Ovi is then on http://localhost:8080. Sign in as the admin with **Sign in → Admin? Use an API key** and the `OVI_API_KEY` value. Upgrading is `docker compose pull && docker compose up -d`.
+**Coming in the next release** (on `main` now, not yet in the `:1` image): password-protected links, one-time and click-limited links, tags on links, and a redesigned web app, which the screenshots show.
 
 ## Documentation
 
