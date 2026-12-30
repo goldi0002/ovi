@@ -45,6 +45,8 @@ Choose [Shlink](https://getshlink.org) for a mature, API-first service with many
 - **Short links without an account.** Paste a URL and get a short link and a QR code. Anonymous links expire after 30 days.
 - **Accounts with Google or GitHub** (optional): custom codes, your own expiry dates or none, editing, and a list of every link you've made.
 - **Many links at once**: paste up to 25 URLs, or upload a CSV with a custom code and expiry per link.
+- **Password-protected and one-time links**: give a link a password, or a limit on how many times it opens.
+- **Tags** to label and filter your links.
 - **Click stats that respect visitors**: clicks per day, referring sites, devices and browsers. No IP addresses or full user agents are stored.
 - **A QR code for every link**, and a style editor in your browser: your colours, a size and a centre logo, as SVG or PNG.
 - **Link in bio**: one public page of up to 20 counted links.
@@ -55,8 +57,6 @@ Choose [Shlink](https://getshlink.org) for a mature, API-first service with many
 - **Abuse protection**: rate limits, a blocklist, an optional Google Safe Browsing check and a public **Report a link** page.
 - **Your data is yours**: download everything as JSON, or delete your account.
 - **Small and stateless**: one container, all data in Postgres, migrations on start. Several instances can share one database.
-
-**Coming in the next release** (on `main` now, not yet in the `:1` image): password-protected links, one-time and click-limited links, tags on links, and a redesigned web app, which the screenshots show.
 
 ## Documentation
 

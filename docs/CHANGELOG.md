@@ -4,6 +4,10 @@ User-facing changes to Ovi, newest first.
 
 ## Unreleased
 
+## 1.2.0 — 2026-12-30
+
+**Upgrading:** `docker compose pull && docker compose up -d`. Four database migrations run on start, so back up the database first: `docker compose exec -T db pg_dump -U ovi ovi > ovi-backup.sql`. You don't need to change any settings.
+
 - **One account, whichever way you sign in.** Google and GitHub now open the same account when both have verified the same email. If you already had two, they are merged the next time you sign in: links, clicks, tags, API keys and your link-in-bio page end up in the older account. A suspended account can no longer come back through the other provider. See [Sign-in](sign-in.md).
 - **A new look.** The web app is redesigned around a new logo, an O cut by the slash of a short link: cobalt blue and navy, a wider headline typeface (Mona Sans, served by Ovi itself, so no third-party font requests), capsule-shaped buttons and fields, and a navy dark mode. On the home page a long URL is shown above its short version, and follows the link you paste. It fits every screen better: the tab bar on phones and tablets floats within thumb reach, buttons are larger for touch, typing in a field no longer makes iPhones zoom in, the link options sit below the URL box, My Links shows cards on tablets and small laptops instead of a squeezed table, and wide monitors get more room. The dashboard's three shortcut cards are gone, since they repeated the menu. The password page of a protected link, the browser extension's popup and the image shown when Ovi is shared match the new look. No API or database change.
 - **Folded link options are no longer dropped.** A custom code, an expiry or a click limit typed under the link options was ignored without a word if you folded the options away before pressing **Shorten URL**. All of them now apply, and the folded button says how many are set.
