@@ -35,13 +35,17 @@ public sealed record PageMeta(string Title, string Description, string Body, str
             """,
             "/og/qr-code-generator.png"),
         ["/self-host"] = new(
-            "Self-host a URL shortener with Docker · Ovi",
-            "Run your own URL shortener with QR codes and click stats that don't track people. One container and a Postgres database, with Docker Compose, in about two minutes.",
+            "Self-host a URL shortener with Docker Compose · Ovi",
+            "Open-source URL shortener with analytics and QR codes. Run your own with Docker Compose: one container and a Postgres database, in about two minutes.",
             $"""
             <h1>Self-host a URL shortener</h1>
             <p>Ovi is free, open-source software (AGPL-3.0). Run it on your own server with Docker Compose: one container and a Postgres database, on amd64 or ARM64, including a Raspberry Pi 4 or 5.</p>
             <p>You get short links with custom codes and expiry dates, a QR code for every link, click stats that store no IP addresses, bulk shortening, sign-in with Google or GitHub, and an admin dashboard.</p>
-            <p>The setup guide and the source are at <a href="https://github.com/goldi0002/ovi">github.com/goldi0002/ovi</a>.</p>
+            <h2>Run it in about two minutes</h2>
+            <p>Download docker-compose.yml and .env.example, set OVI_PUBLIC_URL, OVI_API_KEY and POSTGRES_PASSWORD, and run docker compose up -d.</p>
+            <h2>Put it on your own domain</h2>
+            <p>Put a reverse proxy with TLS, such as Caddy or nginx, in front, and tell Ovi to trust it.</p>
+            <p>The <a href="https://goldi0002.github.io/ovi/self-host/">setup guide</a> and the <a href="https://github.com/goldi0002/ovi">source</a> are on GitHub.</p>
             {MoreLinks}
             """,
             "/og/self-host.png"),
@@ -62,11 +66,13 @@ public sealed record PageMeta(string Title, string Description, string Body, str
             """,
             "/og/utm-link-builder.png"),
         ["/bitly-alternative"] = new(
-            "A Bitly alternative that doesn't track your visitors · Ovi",
-            "How Ovi compares with a hosted link shortener: open source, no IP addresses stored, no plans or upgrade prompts, and an honest list of what it doesn't do.",
+            "Open-source Bitly alternative, no sign-up or ads · Ovi",
+            "A Bitly alternative with no ads, no sign-up for a quick link and no IP addresses stored. Open source and self-hostable, with an honest comparison.",
             $"""
             <h1>A Bitly alternative that doesn't track your visitors</h1>
             <p>Ovi makes short links with QR codes and click stats, like the hosted services do. The differences: it is open source, you can run your own copy, and a click records no IP address.</p>
+            <h2>No sign-up, no ads</h2>
+            <p>Paste a URL and get a short link and QR code without an account. Ovi shows no ads. Links made without an account expire, and click stats need a sign-in.</p>
             <h2>Where a hosted service may suit you better</h2>
             <p>Ovi has no teams or shared workspaces, no custom domain per account on the hosted site, no click location and no integrations with other tools.</p>
             {MoreLinks}

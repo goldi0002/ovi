@@ -53,9 +53,12 @@ describe("Self-hosting page", () => {
   it("shows the commands and links to the source", async () => {
     await open(PAGES.selfHost);
     expect(screen.getByRole("heading", { level: 1, name: "Self-host a URL shortener" })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe("Self-host a URL shortener · Ovi"));
+    await waitFor(() => expect(document.title).toBe("Self-host a URL shortener with Docker Compose · Ovi"));
     expect(screen.getByText(/^curl -O .*docker compose up -d$/s, { selector: "code" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View the source on GitHub" })).toHaveAttribute("href", SOURCE_URL);
+    expect(screen.getByRole("link", { name: "Read the setup guide" })).toHaveAttribute("href", "https://goldi0002.github.io/ovi/self-host/");
+    expect(screen.getByText(/ReverseProxy__KnownNetworks__0/, { selector: "code" })).toBeInTheDocument();
+    expect(screen.getByText(/pg_dump/, { selector: "code" })).toBeInTheDocument();
   });
 });
 
@@ -76,7 +79,9 @@ describe("Bitly alternative page", () => {
   it("says what Ovi lacks as well as what it does", async () => {
     await open(PAGES.bitlyAlternative);
     expect(screen.getByRole("heading", { level: 1, name: /A Bitly alternative/ })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe("A Bitly alternative · Ovi"));
+    await waitFor(() => expect(document.title).toBe("An open-source Bitly alternative · Ovi"));
+    expect(screen.getByRole("row", { name: /^Short links .* 5 a month$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "pricing page" })).toHaveAttribute("href", "https://bitly.com/pages/pricing");
     expect(screen.getByRole("heading", { level: 2, name: "Where a hosted service may suit you better" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Run your own copy" })).toHaveAttribute("href", PAGES.selfHost);
   });
