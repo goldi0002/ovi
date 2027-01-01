@@ -10,7 +10,7 @@ import { ToastProvider } from "./components/ui/Toast";
 import { AdminPage } from "./pages/AdminPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { BioPublicPage } from "./pages/BioPublicPage";
-import { ApiDocsPage, BitlyAlternativePage, QrCodeGeneratorPage, SelfHostPage, UtmBuilderPage } from "./pages/GuidePages";
+import { ApiDocsPage, BitlyAlternativePage, BulkShortenerPage, QrCodeGeneratorPage, SelfHostPage, UtmBuilderPage } from "./pages/GuidePages";
 import { HomePage } from "./pages/HomePage";
 import { LinkUnavailablePage, readLinkState } from "./pages/LinkUnavailablePage";
 import { LinksPage } from "./pages/LinksPage";
@@ -155,6 +155,8 @@ function OviApp() {
     page = <BitlyAlternativePage />;
   } else if (path === PAGES.profile) {
     page = <ProfilePage api={api} state={accountState} hasProfile={current?.user != null} onLogIn={openLogin} onUnauthorized={onUnauthorized} />;
+  } else if (path === PAGES.bulkShortener) {
+    page = <BulkShortenerPage api={api} signedIn={signedIn} anonymousLinkDays={current?.anonymousLinkDays ?? 30} onLogIn={openLogin} onUnauthorized={onUnauthorized} />;
   } else if (path === PAGES.apiDocs) {
     page = <ApiDocsPage signedIn={signedIn} onLogIn={openLogin} />;
   } else if (path === PAGES.report) {

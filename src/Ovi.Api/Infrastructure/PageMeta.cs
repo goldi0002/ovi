@@ -15,7 +15,7 @@ public sealed record PageMeta(string Title, string Description, string Body, str
     public string ImageAlt => Image == DefaultImage ? DefaultImageAlt : Title;
 
     private const string MoreLinks = """
-        <p>More from Ovi: <a href="/">shorten a link</a>, <a href="/qr-code-generator">QR code generator</a>, <a href="/utm-link-builder">UTM link builder</a>, <a href="/self-host">self-hosting</a>, <a href="/bitly-alternative">a Bitly alternative</a> and <a href="/url-shortener-api">the API</a>.</p>
+        <p>More from Ovi: <a href="/">shorten a link</a>, <a href="/qr-code-generator">QR code generator</a>, <a href="/utm-link-builder">UTM link builder</a>, <a href="/bulk-url-shortener">bulk URL shortener</a>, <a href="/self-host">self-hosting</a>, <a href="/bitly-alternative">a Bitly alternative</a> and <a href="/url-shortener-api">the API</a>.</p>
         """;
 
     /// <summary>The guides: public pages written to answer a search, each with its own share image. The UI is in GuidePages.tsx.</summary>
@@ -65,6 +65,19 @@ public sealed record PageMeta(string Title, string Description, string Body, str
             {MoreLinks}
             """,
             "/og/utm-link-builder.png"),
+        ["/bulk-url-shortener"] = new(
+            "Free bulk URL shortener with CSV upload · Ovi",
+            "Shorten up to 25 URLs at once, paste a list or upload a CSV, then copy them all or download the results. Free with a Google or GitHub sign-in.",
+            $"""
+            <h1>Bulk URL shortener</h1>
+            <p>Paste up to 25 URLs, one per line, and get all the short links at once. Copy them together or download a CSV. It is free, and needs a sign-in with Google or GitHub.</p>
+            <h2>Upload a CSV</h2>
+            <p>A file with the header url,code,expires_at chooses a code or an expiry date for each link.</p>
+            <h2>Limits</h2>
+            <p>A batch holds 25 links at most. If any line is wrong, nothing is created and each problem is listed.</p>
+            {MoreLinks}
+            """,
+            "/og/bulk-url-shortener.png"),
         ["/bitly-alternative"] = new(
             "Open-source Bitly alternative, no sign-up or ads · Ovi",
             "A Bitly alternative with no ads, no sign-up for a quick link and no IP addresses stored. Open source and self-hostable, with an honest comparison.",

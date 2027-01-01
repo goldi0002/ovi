@@ -31,6 +31,8 @@ interface Props {
   onUrlChange?: (url: string) => void;
   /** Starts with the campaign tags unfolded, for the page that is about them. */
   openCampaignTags?: boolean;
+  /** Starts on "Many links", for the page that is about shortening in bulk. */
+  startWithMany?: boolean;
 }
 
 /** The link another app shared to Ovi (the manifest's share target sends ?url= and ?text=), if there is one. */
@@ -48,8 +50,8 @@ function anonymousMaxExpiry(days: number): string {
 /** The longest destination the server accepts. Keep in step with LinkRules.MaxUrlLength (the server also checks the normalised form). */
 const MAX_URL_LENGTH = 2048;
 
-export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, onCreated, onBulkCreated, onUnauthorized, onUrlChange, openCampaignTags = false }: Props) {
-  const [mode, setMode] = useState<Mode>("one");
+export function ShortenCard({ api, signedIn, ready, anonymousLinkDays, onLogIn, onCreated, onBulkCreated, onUnauthorized, onUrlChange, openCampaignTags = false, startWithMany = false }: Props) {
+  const [mode, setMode] = useState<Mode>(startWithMany ? "many" : "one");
   const [bulkBusy, setBulkBusy] = useState(false);
   const onBusyChange = useCallback((busy: boolean) => setBulkBusy(busy), []);
   const [url, setUrl] = useState(() => sharedUrl(window.location.search));

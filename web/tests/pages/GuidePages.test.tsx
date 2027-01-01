@@ -96,6 +96,7 @@ describe("Links between the pages", () => {
     expect(more.getByRole("link", { name: "UTM link builder" })).toHaveAttribute("href", PAGES.utmBuilder);
     expect(more.getByRole("link", { name: "Bitly alternative" })).toHaveAttribute("href", PAGES.bitlyAlternative);
     expect(more.getByRole("link", { name: "API" })).toHaveAttribute("href", PAGES.apiDocs);
+    expect(more.getByRole("link", { name: "Bulk URL shortener" })).toHaveAttribute("href", PAGES.bulkShortener);
     expect(more.getByRole("link", { name: "Source code" })).toHaveAttribute("href", SOURCE_URL);
   });
 
@@ -106,6 +107,31 @@ describe("Links between the pages", () => {
     expect(sw).toContain('"/utm-link-builder"');
     expect(sw).toContain('"/bitly-alternative"');
     expect(sw).toContain('"/url-shortener-api"');
+    expect(sw).toContain('"/bulk-url-shortener"');
+  });
+});
+
+describe("Bulk URL shortener page", () => {
+  it("opens on the bulk form and asks a visitor to sign in", async () => {
+    await open(PAGES.bulkShortener);
+    expect(screen.getByRole("heading", { level: 1, name: "Bulk URL shortener" })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe("Bulk URL shortener · Ovi"));
+    expect(screen.getByText("Shorten up to 25 links at once")).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "Long URL" })).not.toBeInTheDocument();
+  });
+
+  it("shortens a signed-in user's list and shows the results", async () => {
+    fakeApi({ user: { name: "Ada Lovelace", email: "ada@example.com", provider: "google", isAdmin: false } });
+    window.history.replaceState(null, "", PAGES.bulkShortener);
+    render(<App />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("textbox", { name: "Long URLs (one per line)" }));
+    await user.paste("https://a.test\nhttps://b.test");
+    await user.click(screen.getByRole("button", { name: "Shorten 2 URLs" }));
+
+    expect(await screen.findByRole("heading", { name: "2 links shortened" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download CSV" })).toBeInTheDocument();
   });
 });
 

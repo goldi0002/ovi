@@ -21,6 +21,7 @@ Ovi runs on one address: the same site serves the app and the short links, so th
 - `/qr-code-generator`: a free QR code generator. Paste a URL and download a QR code for its short link. No account needed.
 - `/self-host`: how to run your own copy with Docker Compose.
 - `/utm-link-builder`: add UTM campaign tags to a URL, then shorten it and get a QR code. No account needed.
+- `/bulk-url-shortener`: shorten up to 25 URLs at once, from a list or a CSV file. Needs a sign-in.
 - `/bitly-alternative`: what Ovi does and does not do compared with a hosted shortener such as Bitly.
 - `/url-shortener-api`: the HTTP API with curl examples: personal API keys, creating, listing, editing and measuring links.
 - `/profile`: the signed-in user's account, link totals and personal API keys. Not indexed.
