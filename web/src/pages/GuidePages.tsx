@@ -11,6 +11,7 @@ import { usePageTitle } from "./common";
 
 /** The project's home, for people who want the source code or to run their own copy. */
 export const SOURCE_URL = "https://github.com/goldi0002/ovi";
+const DOCS_URL = "https://goldi0002.github.io/ovi/";
 
 const linkClass = `rounded font-medium text-accent-text underline-offset-2 hover:underline ${focusRing}`;
 
@@ -158,16 +159,35 @@ const CADDY = `links.example.com {
     reverse_proxy localhost:8080
 }`;
 
+const NGINX = `location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}`;
+
+const TRUST_PROXY = `ReverseProxy__KnownNetworks__0: 172.16.0.0/12`;
+
+const MAINTENANCE = `# Upgrade (database migrations run on start)
+docker compose pull && docker compose up -d
+
+# Follow the logs
+docker compose logs -f ovi
+
+# Back up the database
+docker compose exec -T db pg_dump -U ovi ovi > ovi-backup.sql`;
+
 /** A page for people looking for a self-hosted URL shortener. */
 export function SelfHostPage() {
-  usePageTitle("Self-host a URL shortener");
+  usePageTitle("Self-host a URL shortener with Docker Compose");
   return (
     <Guide
       title="Self-host a URL shortener"
-      intro="Ovi is free, open-source software. Run it on your own server with Docker Compose: the app and a Postgres database, with short links, QR codes and click stats that don't track people."
+      intro="Ovi is a free, open-source URL shortener with analytics. Run it on your own server with Docker Compose: the app and a Postgres database, with short links, QR codes and click stats that don't track people."
     >
       <div className="mt-8 flex flex-wrap gap-2">
-        <a className={button("primary", "md")} href={`${SOURCE_URL}#self-host-with-docker-compose`} target="_blank" rel="noopener noreferrer">
+        <a className={button("primary", "md")} href={`${DOCS_URL}self-host/`} target="_blank" rel="noopener noreferrer">
           Read the setup guide
         </a>
         <a className={button("default", "md")} href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
@@ -188,8 +208,13 @@ export function SelfHostPage() {
       <Section title="Run it in about two minutes">
         <p>You need Docker. Download the compose file and the example settings, fill in three values, and start it:</p>
         <Code>{COMPOSE}</Code>
+        <ul className="grid list-disc gap-1.5 pl-5">
+          <li><code>OVI_PUBLIC_URL</code>: the address people use. Short links and QR codes are built from it.</li>
+          <li><code>OVI_API_KEY</code>: the admin key, at least 32 characters. Make one with <code>openssl rand -hex 32</code>.</li>
+          <li><code>POSTGRES_PASSWORD</code>: letters and digits only. Make one with <code>openssl rand -hex 24</code>.</li>
+        </ul>
         <p>
-          Ovi is then on <strong>http://localhost:8080</strong>. Upgrading is <code>docker compose pull &amp;&amp; docker compose up -d</code>.
+          Ovi is then on <strong>http://localhost:8080</strong>.
         </p>
       </Section>
 
@@ -199,6 +224,17 @@ export function SelfHostPage() {
           <code>OVI_PUBLIC_URL</code> to that address.
         </p>
         <Code>{CADDY}</Code>
+        <p>With nginx, inside the server block that has your certificate:</p>
+        <Code>{NGINX}</Code>
+        <p>
+          Then tell Ovi to trust the proxy, or every visitor shares one rate limit. With the proxy on the same machine as the compose project, add this under the
+          app&apos;s <code>environment</code> in <code>docker-compose.yml</code>:
+        </p>
+        <Code>{TRUST_PROXY}</Code>
+      </Section>
+
+      <Section title="Upgrade, logs and backups">
+        <Code>{MAINTENANCE}</Code>
       </Section>
 
       <Section title="Other ways to run it">
@@ -285,9 +321,19 @@ export function UtmBuilderPage({ api, signedIn, anonymousLinkDays, onLogIn, onUn
 
 /* ---------- Bitly alternative ---------- */
 
+/** Feature, Ovi, Bitly Free. Bitly's column is what its pricing page said on the date shown under the table. */
+const COMPARISON = [
+  ["Short links", "No monthly plan limit (rate limits apply)", "5 a month"],
+  ["QR codes", "One for every link", "2 a month"],
+  ["Ads", "None", "Yes"],
+  ["Click history", "Up to 90 days, with a sign-in", "Not included"],
+  ["Source code", "Open source (AGPL-3.0)", "None listed"],
+  ["Self-hosting", "Yes, with Docker", "None listed"],
+];
+
 /** An honest comparison page for people looking for an alternative to a hosted shortener. */
 export function BitlyAlternativePage() {
-  usePageTitle("A Bitly alternative");
+  usePageTitle("An open-source Bitly alternative");
   return (
     <Guide
       title="A Bitly alternative that doesn't track your visitors"
@@ -301,6 +347,48 @@ export function BitlyAlternativePage() {
           Run your own copy
         </AppLink>
       </div>
+
+      <Section title="No sign-up, no ads">
+        <p>
+          Paste a URL and you have a short link and its QR code, <strong>without an account</strong>. Ovi shows <strong>no ads</strong>: a short link sends the visitor
+          straight to your page. Links made without an account expire (after 30 days by default), and click stats need a sign-in.
+        </p>
+      </Section>
+
+      <Section title="Open source, and yours to run">
+        <p>
+          The whole of Ovi is on <a className={linkClass} href={SOURCE_URL} target="_blank" rel="noopener noreferrer">GitHub</a> under the AGPL-3.0. Use getovi.link,
+          or <AppLink className={linkClass} href={PAGES.selfHost}>run it on your own server and domain</AppLink>.
+        </p>
+      </Section>
+
+      <Section title="Ovi and Bitly's free plan">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm [&_td]:border-t [&_td]:border-line [&_td]:py-2 [&_td]:pr-4 [&_td]:align-top [&_th]:py-2 [&_th]:pr-4 [&_th]:align-top [&_th]:text-ink">
+            <thead>
+              <tr>
+                <th scope="col"><span className="sr-only">Feature</span></th>
+                <th scope="col">Ovi on getovi.link</th>
+                <th scope="col">Bitly Free</th>
+              </tr>
+            </thead>
+            <tbody>
+              {COMPARISON.map(([feature, ovi, bitly]) => (
+                <tr key={feature}>
+                  <th scope="row" className="border-t border-line font-medium">{feature}</th>
+                  <td>{ovi}</td>
+                  <td>{bitly}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-sm">
+          Bitly&apos;s figures are from its{" "}
+          <a className={linkClass} href="https://bitly.com/pages/pricing" target="_blank" rel="noopener noreferrer nofollow">pricing page</a>, read on 2 January 2027. Plans
+          change, so check there. Paid Bitly plans offer more. Bitly is a trademark of its owner; Ovi is not affiliated with it.
+        </p>
+      </Section>
 
       <Section title="What Ovi does">
         <ul className="grid list-disc gap-1.5 pl-5">
