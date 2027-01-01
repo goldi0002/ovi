@@ -18,7 +18,7 @@ RUN dotnet restore src/Ovi.Api/Ovi.Api.csproj
 COPY src/ src/
 RUN dotnet publish src/Ovi.Api/Ovi.Api.csproj -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:446dbac5f41166b69462c29c109999b5bfc893993c4fe112cfe4a25e953272c5 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:70aed2775011f119f2f2cca25a498b252db7bd67e6a683fd2b76ac729c21e784 AS runtime
 WORKDIR /app
 COPY --from=build /app .
 COPY --from=web /web/dist ./wwwroot
