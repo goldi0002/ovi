@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import type { Link, OviApi } from "../api";
+import { BulkResult } from "../components/BulkResult";
 import { CopyButton } from "../components/CopyButton";
 import { LinkResult } from "../components/LinkResult";
 import { SignInNote } from "../components/SignInNote";
@@ -24,6 +25,9 @@ export function MoreLinks({ className = "" }: { className?: string }) {
       </AppLink>
       <AppLink className={cls} href={PAGES.utmBuilder}>
         UTM link builder
+      </AppLink>
+      <AppLink className={cls} href={PAGES.bulkShortener}>
+        Bulk URL shortener
       </AppLink>
       <AppLink className={cls} href={PAGES.selfHost}>
         Self-host Ovi
@@ -141,6 +145,68 @@ export function QrCodeGeneratorPage({ api, signedIn, anonymousLinkDays, onLogIn,
         <p>
           No sign-up for a quick code, no watermark, no limit on scans. Click stats store only the time, the referring site, a device type and a browser type:
           no IP addresses. Ovi is open source, and you can <AppLink className={linkClass} href={PAGES.selfHost}>run your own copy</AppLink>.
+        </p>
+      </Section>
+    </Guide>
+  );
+}
+
+/* ---------- Bulk shortening ---------- */
+
+const CSV_EXAMPLE = `url,code,expires_at
+https://example.com/spring-menu,spring-menu,
+https://example.com/tickets,,2030-01-31`;
+
+/** A page that answers "bulk URL shortener", with the working form on it. Bulk shortening needs an account, and the page says so. */
+export function BulkShortenerPage({ api, signedIn, anonymousLinkDays, onLogIn, onUnauthorized }: QrProps) {
+  usePageTitle("Bulk URL shortener");
+  const [created, setCreated] = useState<Link | null>(null);
+  const [batch, setBatch] = useState<Link[] | null>(null);
+
+  return (
+    <Guide
+      title="Bulk URL shortener"
+      intro="Paste up to 25 URLs, one per line, and get all the short links at once. Copy them together or download a CSV. It's free, and needs a sign-in with Google or GitHub."
+    >
+      <div className="mt-8 grid gap-4">
+        <section className={`${card} p-4 sm:p-6`} aria-label="Shorten many links">
+          <ShortenCard
+            api={api}
+            signedIn={signedIn}
+            ready
+            startWithMany
+            anonymousLinkDays={anonymousLinkDays}
+            onLogIn={onLogIn}
+            onCreated={setCreated}
+            onBulkCreated={setBatch}
+            onUnauthorized={onUnauthorized}
+          />
+        </section>
+        {batch && <BulkResult links={batch} onDismiss={() => setBatch(null)} />}
+        {created && <LinkResult link={created} signedIn={signedIn} onDismiss={() => setCreated(null)} />}
+      </div>
+
+      <Section title="How it works">
+        <ol className="grid list-decimal gap-1.5 pl-5">
+          <li>Sign in, then paste your list with one URL on each line, or choose a CSV file.</li>
+          <li>Shorten them all in one go. If any line is wrong, nothing is created and each problem is listed by line number.</li>
+          <li>Press <strong>Copy all</strong>, or download a CSV with each URL, short link, code and expiry date.</li>
+        </ol>
+      </Section>
+
+      <Section title="Upload a CSV">
+        <p>Start the file with a header line to choose a code or an expiry date for each link. Leave a cell empty for a random code or no expiry.</p>
+        <Code>{CSV_EXAMPLE}</Code>
+      </Section>
+
+      <Section title="Limits">
+        <p>
+          A batch holds <strong>25 links at most</strong>. For a longer list, send it in parts; each link counts towards the rate limit. Links made in bulk don&apos;t
+          expire unless you set a date.
+        </p>
+        <p>
+          To shorten from a script, use the <AppLink className={linkClass} href={PAGES.apiDocs}>API</AppLink> with a personal key, or{" "}
+          <AppLink className={linkClass} href={PAGES.selfHost}>run your own copy</AppLink>.
         </p>
       </Section>
     </Guide>

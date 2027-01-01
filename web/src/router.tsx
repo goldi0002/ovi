@@ -17,6 +17,7 @@ export const PAGES = {
   utmBuilder: "/utm-link-builder",
   bitlyAlternative: "/bitly-alternative",
   apiDocs: "/url-shortener-api",
+  bulkShortener: "/bulk-url-shortener",
 } as const;
 
 /** The handle when the path is a link-in-bio page ("/b/ada"), else null. These aren't in PAGES: there is one per handle. */

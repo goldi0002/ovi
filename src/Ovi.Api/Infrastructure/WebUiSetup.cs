@@ -122,6 +122,9 @@ public static partial class WebUiSetup
                     <loc>{Origin(ctx)}/utm-link-builder</loc>
                   </url>
                   <url>
+                    <loc>{Origin(ctx)}/bulk-url-shortener</loc>
+                  </url>
+                  <url>
                     <loc>{Origin(ctx)}/bitly-alternative</loc>
                   </url>
                   <url>

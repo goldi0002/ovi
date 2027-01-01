@@ -45,7 +45,7 @@ Two short tours with no sound, on a phone-sized and a desktop-sized screen, in l
 - **Your data is yours**: download everything tied to your account as JSON, or delete the account and its click history.
 - **Edit and organise links**: change a destination or expiry without changing the code, search, filter, sort, bulk copy, export and delete, and print a sheet of QR codes.
 - **Campaign tags (UTM)**: add `utm_source`, `utm_medium` and the rest to a link as you shorten it, with a preview of the final address.
-- **Guide pages**: `/qr-code-generator` (a free QR code tool), `/utm-link-builder` (campaign tags), `/self-host` (how to run your own copy), `/bitly-alternative` (what Ovi does and doesn't do, compared with a hosted service) and `/url-shortener-api` (the API with curl examples) are public and listed in the sitemap, next to the `/privacy` and `/terms` pages.
+- **Guide pages**: `/qr-code-generator` (a free QR code tool), `/utm-link-builder` (campaign tags), `/bulk-url-shortener` (up to 25 links at once, signed in), `/self-host` (how to run your own copy), `/bitly-alternative` (what Ovi does and doesn't do, compared with a hosted service) and `/url-shortener-api` (the API with curl examples) are public and listed in the sitemap, next to the `/privacy` and `/terms` pages.
 - **Installable** as an app on phones and desktops, with light and dark mode.
 - **Small and stateless**: one container, all data in Postgres, migrations on start. Several instances can share one database.
 
